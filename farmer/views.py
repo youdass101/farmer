@@ -5,8 +5,8 @@ from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 import json
 from .dfunctions.bulkharvest import BulkHarvestValidationError, create_bulk_harvest
+from .dfunctions.trays import TrayValidationError, create_trays, load_batch_form, edit_batch
 from .dfunctions.edititems import *
-import ast
 from .models import *
 from .forms import *
 from datetime import datetime
@@ -34,7 +34,14 @@ def traylist(request):
 
             # Create new Tray
             if request.POST["type"] =="new":
-                uitem = newobject(request.POST.copy(), Tray, Dnewtray)
+                try:
+                    create_trays(request.POST, request.user)
+                except TrayValidationError as error:
+                    return render(request, "farmer/traylist.html", {
+                        "form": error.form, "error": str(error),
+                        "data": trayser("active")["active"], "harvestform": Nharvest,
+                    }, status=400)
+                return HttpResponseRedirect(reverse("traylist"))
             # Filter Active trays by something
             elif request.POST["type"] == "filter":
                 filter = request.POST
@@ -74,34 +81,32 @@ def index(request):
         
         if request.method == "POST":
             if request.POST["type"]=="new":
-                uitem = newobject(request.POST.copy(), Tray, Dnewtray)
+                try:
+                    create_trays(request.POST, request.user)
+                except TrayValidationError as error:
+                    return render(request, "farmer/index.html", {
+                        "data": groupingtrays(), "form": error.form,
+                        "todayu": todayu, "bulkharvest": Nbulkharvest,
+                    }, status=400)
+                return HttpResponseRedirect(reverse("index"))
             
             elif request.POST["type"]=="loadedit":
-                list = ast.literal_eval(request.POST['id'])
-                data = {"type": request.POST["type"] ,"id": list[0]}
-                uitem = updateitem(data, Tray, Dnewtray, len(list))
-                # filter only non harvested trays
+                try:
+                    editform = load_batch_form(request.POST.get('id', ''))
+                except ValueError as error:
+                    return JsonResponse({"error": str(error)}, status=400)
                 data = groupingtrays()
-
-                return render(request, "farmer/index.html", {"data":data,"editform": uitem["editform"],
+                return render(request, "farmer/index.html", {"data":data,"editform": editform,
                                                                 "form": Dnewtray(), "todayu": todayu, "bulkharvest":Nbulkharvest })
             else:
-                req = request.POST.copy()
-                object = Tray.objects.get(id=req['id'])
-                count = int(req['count'])
-                listobject = Tray.objects.filter(name=object.name, start=object.start)
-                for i in listobject:
-                    if count == 0:
-                        break
-                    else:
-                        count -= 1
-                        req.update({'id':i.id})
-                        uitem = updateitem(req, Tray, Dnewtray)
-
-            if uitem == True:
-                return HttpResponseRedirect(reverse("index"))    
-            if uitem == False:
-                return render(request, "farmer/index.html",{"error": "SOMETHING WENT WRONG"}) 
+                try:
+                    edit_batch(request.POST)
+                except TrayValidationError as error:
+                    return render(request, "farmer/index.html", {
+                        "data": groupingtrays(), "form": Dnewtray(), "editform": error.form,
+                        "todayu": todayu, "bulkharvest": Nbulkharvest,
+                    }, status=400)
+                return HttpResponseRedirect(reverse("index"))
 
         
 

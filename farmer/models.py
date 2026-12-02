@@ -10,6 +10,14 @@ class User(AbstractUser):
     def __str__(self):
         return f"Username: {self.username}"
 
+
+class TrayCreationRequest(models.Model):
+    """Persist successful submission IDs so browser retries cannot create trays twice."""
+
+    id = models.UUIDField(primary_key=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    payload_hash = models.CharField(max_length=64)
+
 class Plant(models.Model):
     name = models.CharField(max_length=255, unique=True)
     seeds = models.IntegerField()

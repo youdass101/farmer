@@ -1,5 +1,38 @@
 document.addEventListener('DOMContentLoaded', function() {
 
+    document.querySelectorAll('form').forEach(form => {
+        form.addEventListener('submit', event => {
+            if (form.dataset.submitting === 'true') {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.submitting = 'true';
+            // Preserve the submitter's name/value (e.g. type=bulknew) in the POST.
+            const button = event.submitter;
+            if (button && button.name) {
+                const action = document.createElement('input');
+                action.type = 'hidden';
+                action.name = button.name;
+                action.value = button.value;
+                action.dataset.submitAction = 'true';
+                form.appendChild(action);
+            }
+            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(button => {
+                button.disabled = true;
+            });
+        });
+    });
+
+    window.addEventListener('pageshow', () => {
+        document.querySelectorAll('form[data-submitting="true"]').forEach(form => {
+            delete form.dataset.submitting;
+            form.querySelectorAll('[data-submit-action="true"]').forEach(input => input.remove());
+            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(button => {
+                button.disabled = false;
+            });
+        });
+    });
+
     // Get the modal WHICH IS IN LAYOUT A GLOBAL FORM TO CREATE ANY NEW OBJECT
     var modal = document.getElementById("myModal");
     var modaledit = document.getElementById("myEditModal");

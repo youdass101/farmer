@@ -32,7 +32,7 @@
         </nav> 
 
         <!-- POP UP FORM FOR DIFFERENT NEW ITEM USE -->
-        <div id="myModal" class="modal">
+        <div id="myModal" class="modal"{% if form.errors %} style="display: block;"{% endif %}>
             <!-- NEW PLANT Modal content -->
             <div class="modal-content">
                 <div>

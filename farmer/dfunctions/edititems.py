@@ -54,13 +54,6 @@ def updateitem (data, dobject, dform, att=1):
 
 
 
-def check_number(count, cobject, item):
-    if count == 0:
-        count = 1
-    while cobject.objects.filter(number=count, name=item).exists():
-        count += 1
-    return count
-
 def collectanalyticdata(object):
     today = datetime.today()
     return {
@@ -74,18 +67,6 @@ def collectanalyticdata(object):
         'listid': object['list_id'],
         'today': str(datetime.date(datetime.today()))
     }
-
-def newobject(data, object, form ):
-    # GET COUNT OF TRAY BASED ON PLANT NAME
-    c = object.objects.filter(name=data['name']).count()
-    # CREATE NEW TRAY NUMBER
-    for i in range(int(data['count'])):
-        # TRAY NUMBER BY NAME
-        c =check_number(c, Tray, data['name'])
-        # ADD NUMBER TO NAME 
-        data.update({'number':c})
-        item = updateitem(data, object, form)
-    return item
 
 def groupingtrays ():
     # filter only non harvested trays

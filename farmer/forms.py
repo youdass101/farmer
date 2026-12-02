@@ -1,6 +1,7 @@
 from django import forms
 from .models import *
 from datetime import datetime
+from uuid import uuid4
 
 from django.utils.translation import gettext_lazy as _
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -43,10 +44,12 @@ class Nharvest (forms.ModelForm):
 class Dnewtray(forms.ModelForm):
     id = forms.IntegerField(required=False)
     id.widget = id.hidden_widget()
-    count = forms.IntegerField(widget=forms.NumberInput(attrs={'class':'toset', 'placeholder':'How many tray', 'value':'1'}),label=('QTT'))
+    count = forms.IntegerField(min_value=1, initial=1, widget=forms.NumberInput(attrs={'class':'toset', 'placeholder':'How many tray'}),label=('QTT'))
+    submission_id = forms.UUIDField(widget=forms.HiddenInput(), required=False)
+    batch_selection = forms.CharField(widget=forms.HiddenInput(), required=False)
     class Meta:
         model = Tray
-        fields = ["name", "medium", "seeds_weight", "medium_weight", "start", "number", "count", "id"]
+        fields = ["name", "medium", "seeds_weight", "medium_weight", "start", "count", "id"]
         widgets = {
         'start': forms.SelectDateWidget(years=range(2023, 2030), attrs={'class':'toset', 'placeholder':'Select a date', 'type':'date'}),
         'number': forms.HiddenInput(),
@@ -55,11 +58,17 @@ class Dnewtray(forms.ModelForm):
     
     def __init__(self, *args, count=None, **kwargs):
         super(Dnewtray, self).__init__(*args, **kwargs)
+        self.fields['submission_id'].required = self.instance.pk is None
+        if not self.is_bound and self.instance.pk is None:
+            self.initial['submission_id'] = uuid4()
+        if count is not None:
+            self.fields['count'].max_value = count
+            self.fields['count'].widget.attrs['max'] = count
         self.fields['start'].initial = datetime.now()
         self.fields['medium'].initial = ['1']
         self.fields['name'].queryset = Plant.objects.filter(active=True)  # Only active mediums
         self.fields['medium'].queryset = Medium.objects.all()  # Show all Mediums
-        self.fields['medium'].initial = Medium.objects.first()  # Default to first Medium        self.fields['count'].widget.attrs['max'] = count
+        self.fields['medium'].initial = Medium.objects.first()
         self.fields['count'].widget.attrs['min'] = 1
 
 
