@@ -356,3 +356,41 @@ class ExceptionHandlingTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertJSONEqual(response.content, {"error": "Invalid JSON payload."})
+
+
+class WasteWorkflowTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user(username="grower"))
+        self.plant = Plant.objects.create(name="Rambo", seeds=23, medium_weight=3000,
+                                          packweight=40, pressure=1, blackout=1, harvest=7)
+        self.medium = Medium.objects.create(name="Soil", soil=100, coco=0)
+        self.today = timezone.localdate()
+        self.trays = [Tray.objects.create(name=self.plant, number=n, medium=self.medium,
+                                          start=timezone.now(), medium_weight=3000,
+                                          seeds_weight=23) for n in range(1, 11)]
+
+    def test_friday_to_monday_and_stale_submissions(self):
+        ids = [tray.pk for tray in self.trays]
+        waste = {"type": "waste", "date": self.today, "dbid": ids[:2]}
+        self.assertRedirects(self.client.post(reverse("traylist"), waste), reverse("traylist"))
+        self.assertEqual(self.client.post(reverse("traylist"), waste).status_code, 400)
+        harvest = {"type": "bulknew", "id": str(ids), "Trays": 10, "PacksQtt": 20,
+                   "MixWeight": 0, "loose_grams": 320, "Harvestdate": self.today}
+        self.assertEqual(self.client.post(reverse("harvest"), harvest).status_code, 400)
+        harvest.update(id=str(ids[2:]), Trays=8)
+        self.assertRedirects(self.client.post(reverse("harvest"), harvest), reverse("index"))
+        batch = BulkHarvest.objects.get()
+        self.assertEqual(batch.serialize()["total_weight"], 1120)
+        self.assertEqual(batch.serialize()["total_medium"], 24000)
+        self.assertEqual(batch.serialize()["total_seeds"], 184)
+        self.assertEqual(Harvest.objects.count(), 8)
+        self.assertEqual(Tray.objects.filter(wasted_on=self.today).count(), 2)
+        url = reverse("close_loose_crop", args=[batch.pk])
+        self.assertEqual(self.client.post(url, {"date": self.today, "grams": 321}).status_code, 400)
+        discard = {"date": self.today, "grams": 300}
+        self.assertRedirects(self.client.post(url, discard), reverse("report"))
+        self.assertEqual(self.client.post(url, discard).status_code, 400)
+        batch.refresh_from_db()
+        self.assertEqual(batch.discarded_grams, 300)
+        self.assertEqual(batch.serialize()["total_weight"], 1120)
+        self.assertContains(self.client.get(reverse("report")), "Whole trays discarded")

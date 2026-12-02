@@ -83,6 +83,9 @@ def validate_selected_trays(form, trays):
             "All selected trays must use the same product and medium.",
         )
 
+    if any(tray.wasted_on for tray in trays):
+        form.add_error(None, "A selected tray was already wasted.")
+
     if Harvest.objects.filter(tray_id__in=[tray.id for tray in trays]).exists():
         form.add_error(
             None,
@@ -95,9 +98,11 @@ def validate_selected_trays(form, trays):
 
 def save_bulk_harvest(form, trays):
     """Create a bulk harvest and all per-tray harvest records."""
-    bulk_harvest = form.save()
+    bulk_harvest = form.save(commit=False)
+    bulk_harvest.save(material_totals=(sum(t.medium_weight for t in trays),
+                                      sum(t.seeds_weight for t in trays)))
     output_per_tray = (
-        bulk_harvest.PacksWeight + bulk_harvest.MixWeight
+        bulk_harvest.PacksWeight + bulk_harvest.MixWeight + bulk_harvest.loose_grams
     ) / len(trays)
     Harvest.objects.bulk_create([
         Harvest(

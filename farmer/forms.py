@@ -74,9 +74,15 @@ class Dnewtray(forms.ModelForm):
 
 
 class Nbulkharvest(forms.ModelForm):
+    loose_grams = forms.IntegerField(label="Loose crop kept (g)", required=False, min_value=0)
+
+    def clean_loose_grams(self):
+        """Older harvest forms omit loose crop."""
+        return self.cleaned_data["loose_grams"] or 0
+
     class Meta:
         model = BulkHarvest
-        fields = ["Product", "MediumMix", "Trays", "PacksQtt", "MixWeight", "Harvestdate"]
+        fields = ["Product", "MediumMix", "Trays", "PacksQtt", "MixWeight", "loose_grams", "Harvestdate"]
 
         widgets = {
             'Harvestdate': forms.SelectDateWidget(years=range(2023, 2030),attrs={'class':'toset', 'placeholder':'Select a date', 'type':'date'}),
@@ -101,7 +107,7 @@ class Nbulkharvest(forms.ModelForm):
             self.add_error("PacksQtt", "Pack quantity cannot be negative.")
         if mix_weight is not None and mix_weight < 0:
             self.add_error("MixWeight", "Mix weight cannot be negative.")
-        if packs_quantity == 0 and mix_weight == 0:
+        if packs_quantity == 0 and mix_weight == 0 and not cleaned_data.get("loose_grams"):
             self.add_error(None, "Harvest output must be greater than zero.")
 
         return cleaned_data
