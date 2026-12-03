@@ -51,7 +51,7 @@ def create_trays(data, user):
 def load_batch_form(raw_ids):
     ids = parse_tray_ids(raw_ids)
     trays = {tray.pk: tray for tray in Tray.objects.filter(pk__in=ids)}
-    if len(trays) != len(ids) or Tray.objects.filter(pk__in=ids, harvest__isnull=False).exists():
+    if len(trays) != len(ids) or Tray.objects.filter(pk__in=ids).exclude(harvest__isnull=True, wasted_on__isnull=True, wasted_in__isnull=True).exists():
         raise ValueError("The selected batch changed. Reload the page.")
     return Dnewtray(instance=trays[ids[0]], count=len(ids), initial={
         "count": len(ids), "batch_selection": signing.dumps(ids, salt=SELECTION_SALT),
@@ -71,7 +71,7 @@ def edit_batch(data):
     with transaction.atomic():
         selected_ids = ids[:count]
         trays = {tray.pk: tray for tray in Tray.objects.select_for_update().filter(pk__in=selected_ids).order_by("pk")}
-        if len(trays) != count or Tray.objects.filter(pk__in=selected_ids, harvest__isnull=False).exists():
+        if len(trays) != count or Tray.objects.filter(pk__in=selected_ids).exclude(harvest__isnull=True, wasted_on__isnull=True, wasted_in__isnull=True).exists():
             raise TrayValidationError(error_form, "The selected batch changed or was harvested. Reload the page.")
         if data.get("type") == "delete":
             Tray.objects.filter(pk__in=selected_ids).delete()

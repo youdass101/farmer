@@ -74,9 +74,14 @@ class Dnewtray(forms.ModelForm):
 
 
 class Nbulkharvest(forms.ModelForm):
+    wasted_trays = forms.IntegerField(
+        label="Wasted trays", initial=0, required=False, min_value=0,
+        help_text="Included in the selected total.",
+    )
+
     class Meta:
         model = BulkHarvest
-        fields = ["Product", "MediumMix", "Trays", "PacksQtt", "MixWeight", "Harvestdate"]
+        fields = ["Product", "MediumMix", "Trays", "wasted_trays", "PacksQtt", "MixWeight", "Harvestdate"]
 
         widgets = {
             'Harvestdate': forms.SelectDateWidget(years=range(2023, 2030),attrs={'class':'toset', 'placeholder':'Select a date', 'type':'date'}),
@@ -87,6 +92,7 @@ class Nbulkharvest(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super(Nbulkharvest, self).__init__(*args, **kwargs)
         self.fields['Harvestdate'].initial = datetime.now()
+        self.fields["Trays"].label = "Total trays selected"
         self.fields['Trays'].widget.attrs['min'] = 1
 
     def clean(self):
@@ -101,7 +107,14 @@ class Nbulkharvest(forms.ModelForm):
             self.add_error("PacksQtt", "Pack quantity cannot be negative.")
         if mix_weight is not None and mix_weight < 0:
             self.add_error("MixWeight", "Mix weight cannot be negative.")
-        if packs_quantity == 0 and mix_weight == 0:
+        wasted = cleaned_data.get("wasted_trays") or 0
+        cleaned_data["wasted_trays"] = wasted
+        if trays is not None and wasted > trays:
+            self.add_error("wasted_trays", "Waste cannot exceed the selected tray count.")
+        elif trays == wasted:
+            if packs_quantity or mix_weight:
+                self.add_error(None, "Set packs and mix to zero when all trays are wasted.")
+        elif packs_quantity == 0 and mix_weight == 0:
             self.add_error(None, "Harvest output must be greater than zero.")
 
         return cleaned_data

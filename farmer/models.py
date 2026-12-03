@@ -56,6 +56,11 @@ class Tray(models.Model):
     medium_weight = models.IntegerField()
     seeds_weight = models.IntegerField()
     fname = models.CharField(max_length=255)
+    wasted_in = models.ForeignKey(
+        "BulkHarvest", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="wasted_trays", editable=False,
+    )
+    wasted_on = models.DateField(null=True, blank=True)
     location = models.CharField(max_length=255, blank=True)
 
     @property
@@ -118,6 +123,11 @@ class Tray(models.Model):
 class BulkHarvest(models.Model):
     Product = models.ForeignKey(Plant, blank=True, null=True, on_delete=models.SET_NULL)
     MediumMix = models.ForeignKey(Medium, blank=True, null=True, on_delete=models.SET_NULL)
+    loose_grams = models.PositiveIntegerField(default=0, blank=True)
+    discarded_grams = models.PositiveIntegerField(null=True, blank=True)
+    discarded_on = models.DateField(null=True, blank=True)
+    loose_medium_ml = models.PositiveIntegerField(default=0)
+    loose_seed_grams = models.PositiveIntegerField(default=0)
     Trays = models.IntegerField()
     Harvestdate = models.DateField()
     PacksQtt = models.IntegerField()
@@ -132,39 +142,33 @@ class BulkHarvest(models.Model):
         return f" name:{self.Product} start:{self.Harvestdate} Mixweight:{self.MixWeight} Packswight:{self.PacksWeight} "
 
 
-    @property
-    def calculation (self):
+    def save(self, *args, material_totals=None, **kwargs):
+        """Allocate batch inputs by harvested weight, retaining rounding remainders."""
         self.PacksWeight = self.PacksQtt * self.Product.packweight
-        totalweight = self.PacksWeight + self.MixWeight
-        totalmed = self.Trays * self.Product.medium_weight
-        totalseeds = self.Trays * self.Product.seeds
-        if self.PacksQtt > 0:
-            ppercent = self.PacksWeight / totalweight
-            self.MediumWeightpacks = totalmed * ppercent
-            self.SeedsWeightPacks = totalseeds * ppercent
-        else:
-            self.MediumWeightpacks = 0
-            self.SeedsWeightPacks = 0
+        weight = self.PacksWeight + self.MixWeight + self.loose_grams
+        if material_totals is None:
+            material_totals = (self.Trays * self.Product.medium_weight,
+                               self.Trays * self.Product.seeds)
 
+        def allocate(total):
+            """Round cumulative shares so all three destinations sum to the input."""
+            if not weight:
+                return 0, 0, 0
+            packed = round(total * self.PacksWeight / weight)
+            used = round(total * (self.PacksWeight + self.MixWeight) / weight)
+            return packed, used - packed, total - used
 
-        if self.MixWeight > 0 :
-            mpercnt = self.MixWeight / totalweight
-            self.MediumWeightMix = totalmed * mpercnt
-            self.SeedsWeightMix = totalseeds * mpercnt
-        else:
-            self.MediumWeightMix = 0
-            self.SeedsWeightMix = 0
-
-    def save(self, *args, **kwargs):
-          self.calculation
-          super(BulkHarvest, self).save(*args, **kwargs)
-
+        self.MediumWeightpacks, self.MediumWeightMix, self.loose_medium_ml = allocate(material_totals[0])
+        self.SeedsWeightPacks, self.SeedsWeightMix, self.loose_seed_grams = allocate(material_totals[1])
+        super().save(*args, **kwargs)
 
     def serialize(self):
+        # Waste belongs to the batch but contributes no weight to the harvest.
+        wasted = list(self.wasted_trays.all())
         # Total yield weight
-        totalweight = self.PacksWeight + self.MixWeight
-        totalmedium = self.MediumWeightpacks + self.MediumWeightMix
-        totalseeds = self.SeedsWeightPacks + self.SeedsWeightMix
+        totalweight = self.PacksWeight + self.MixWeight + self.loose_grams
+        totalmedium = self.MediumWeightpacks + self.MediumWeightMix + self.loose_medium_ml
+        totalseeds = self.SeedsWeightPacks + self.SeedsWeightMix + self.loose_seed_grams
 
         return {
             # DATA TO RETURN FOR SERIALZATION 
@@ -172,11 +176,18 @@ class BulkHarvest(models.Model):
             "product": self.Product,
             "medium": self.MediumMix,
             "trays_QTT": self.Trays,
+            "selected_count": self.Trays + len(wasted),
+            "wasted_count": len(wasted),
+            "wasted_medium": sum(t.medium_weight for t in wasted),
+            "wasted_seeds": sum(t.seeds_weight for t in wasted),
             "date": self.Harvestdate,
             "packs_QTT": self.PacksQtt,
             "packs_weight": self.PacksWeight,
             "mix_weight": self.MixWeight,
             "total_weight": totalweight,
+            "loose_grams": self.loose_grams,
+            "discarded_grams": self.discarded_grams,
+            "discarded_on": self.discarded_on,
             "packs_medium": self.MediumWeightpacks,
             "mix_medium": self.MediumWeightMix,
             "total_medium" : totalmedium,

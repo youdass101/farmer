@@ -239,7 +239,7 @@ def history(request):
 def report(request):
     medium = 0
     totalyield = 0
-    allbulk = BulkHarvest.objects.all()[:10]
+    allbulk = BulkHarvest.objects.order_by("-Harvestdate", "-pk")[:10]
     report_filter = None
     form = Reportfilter()
     status = 200
@@ -274,7 +274,7 @@ def report(request):
             allbulk = BulkHarvest.objects.none()
             status = 400
 
-    data = [row.serialize() for row in allbulk]
+    data = [row.serialize() for row in allbulk.prefetch_related("wasted_trays")]
     return render(request, "farmer/report.html", {
         "data": data,
         "fform": form,
@@ -283,4 +283,3 @@ def report(request):
         "totalyield": totalyield,
         "rff": form,
     }, status=status)
-
