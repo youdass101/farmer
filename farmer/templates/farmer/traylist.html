@@ -61,18 +61,12 @@
     </tr>           
 </table>
 
-<form action="{% url 'traylist' %}" method="post" id="deletebulkform">
-    {% csrf_token %}
-    <label>Discard date <input type="date" name="date" value="{{cd}}" required></label>
-    <button type="submit" name="type" value="waste">Waste selected trays</button>
-    <button type="submit" name="type" value="bulkdelete" formnovalidate>DELETE</button>
-</form>
 <!-- table header titles -->
 <ol class="maintable">
     <table  class="table table-striped">
         <thead  class="thead-dark">
             <tr>
-                <th>Select</th>
+                <th>DELETE</th>
                 <th class="cc" scope="col" >Count</th>
                 <th scope="col">Tray ID</th>
                 <th scope="col">Days</th>
@@ -89,7 +83,11 @@
         </thead>
     <!-- created plants list -->
         <tbody>
-
+            <form action="{% url 'traylist' %}" method="POST" id="deletebulkform">
+                {% csrf_token %}
+                <input name="type" value="bulkdelete" hidden>
+                <button type="submit">DELETE</button>
+            </form>
             {% for i in data %}
                     <tr>
                         <!-- if not harvest -->

@@ -1,8 +1,3 @@
-from django import forms
-from django.db import transaction
-from django.utils import timezone
-from django.views.decorators.http import require_POST
-from django.http import HttpResponseBadRequest
 from django.shortcuts import render
 from django.http import HttpResponseRedirect
 from django.urls import reverse
@@ -30,8 +25,6 @@ def traylist(request):
                                                       "data":data["active"], "count":len(data["active"]),
                                                         "harvestform": Nharvest })
         if request.method == "POST":
-            if request.POST.get("type") == "waste":
-                return waste_trays(request)
             # bulk delete by checkbox
             if request.POST["type"] == "bulkdelete":
                 listdel = request.POST.getlist('dbid')
@@ -246,8 +239,6 @@ def history(request):
 def report(request):
     medium = 0
     totalyield = 0
-    discarded_trays = Tray.objects.filter(wasted_on__isnull=False).select_related("name", "medium").order_by("-wasted_on", "-pk")
-    waste_rows = discarded_trays[:10]
     allbulk = BulkHarvest.objects.order_by("-Harvestdate", "-pk")[:10]
     report_filter = None
     form = Reportfilter()
@@ -272,10 +263,6 @@ def report(request):
             if product:
                 allbulk = allbulk.filter(Product=product)
 
-            waste_rows = discarded_trays.filter(wasted_on__range=[start, end])
-            if product:
-                waste_rows = waste_rows.filter(name=product)
-
             if report_type == "Mix":
                 totals = allbulk.aggregate(
                     medium=models.Sum("MediumWeightMix"),
@@ -287,7 +274,7 @@ def report(request):
             allbulk = BulkHarvest.objects.none()
             status = 400
 
-    data = [row.serialize() for row in allbulk]
+    data = [row.serialize() for row in allbulk.prefetch_related("wasted_trays")]
     return render(request, "farmer/report.html", {
         "data": data,
         "fform": form,
@@ -295,41 +282,4 @@ def report(request):
         "medium": medium,
         "totalyield": totalyield,
         "rff": form,
-        "waste_rows": waste_rows,
     }, status=status)
-
-
-
-@login_required
-@require_POST
-@transaction.atomic
-def waste_trays(request):
-    """Close exactly the checked growing trays, retaining their recorded inputs."""
-    try:
-        ids = [int(value) for value in request.POST.getlist("dbid")]
-        date = forms.DateField().clean(request.POST.get("date"))
-    except (ValueError, forms.ValidationError):
-        return HttpResponseBadRequest("Select trays and a valid discard date.")
-    trays = list(Tray.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
-    if not trays or len(trays) != len(ids) or date > timezone.localdate():
-        return HttpResponseBadRequest("Check the tray selection and discard date.")
-    if any(t.wasted_on or date < t.start.date() for t in trays) or Harvest.objects.filter(tray_id__in=ids).exists():
-        return HttpResponseBadRequest("These trays are no longer active or the date precedes seeding.")
-    Tray.objects.filter(pk__in=ids).update(wasted_on=date)
-    return HttpResponseRedirect(reverse("traylist"))
-
-
-@login_required
-@require_POST
-def close_loose_crop(request, pk):
-    """Record the final weighed discard once, without recalculating harvest costs."""
-    try:
-        grams = forms.IntegerField(min_value=0).clean(request.POST.get("grams"))
-        date = forms.DateField().clean(request.POST.get("date"))
-    except forms.ValidationError:
-        return HttpResponseBadRequest("Enter a whole number of grams and a discard date.")
-    batch = BulkHarvest.objects.filter(pk=pk, loose_grams__gt=0, loose_grams__gte=grams,
-                                       Harvestdate__lte=date, discarded_on__isnull=True)
-    if date > timezone.localdate() or not batch.update(discarded_on=date, discarded_grams=grams):
-        return HttpResponseBadRequest("Check the date and loose weight, or reload to see if this harvest was closed.")
-    return HttpResponseRedirect(reverse("report"))

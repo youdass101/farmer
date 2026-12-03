@@ -10,7 +10,7 @@ def trayser(type, sdata="all"):
     # GET TODAYS DATE 
     cd = str(datetime.date(datetime.today()))
 
-    data = [row.serialize() for row in sdata.filter(wasted_on__isnull=True)]
+    data = [row.serialize() for row in sdata.filter(wasted_on__isnull=True, wasted_in__isnull=True)]
     if type == "active":
         # GET ONLY ACTIVE NONE HARVEST TRAYS
         active = [x for x in data if not x["harvest"]]
@@ -26,10 +26,10 @@ def updateitem (data, dobject, dform, att=1):
     type = data["type"] # type of action
     # Serialize single-tray edits and harvests with bulk harvest and waste.
     if dobject == Tray and type != "new":
-        if not Tray.objects.select_for_update().filter(pk=data["id"], wasted_on__isnull=True).exists():
+        if not Tray.objects.select_for_update().filter(pk=data["id"], wasted_on__isnull=True, wasted_in__isnull=True).exists():
             return False
     if dobject == Harvest and type in ("new", "edit"):
-        if not Tray.objects.select_for_update().filter(pk=data.get("tray"), wasted_on__isnull=True).exists():
+        if not Tray.objects.select_for_update().filter(pk=data.get("tray"), wasted_on__isnull=True, wasted_in__isnull=True).exists():
             return False
     if type != "new":
         item = dobject.objects.get(id=data["id"]) # Tray object
@@ -79,7 +79,7 @@ def collectanalyticdata(object):
 
 def groupingtrays ():
     # filter only non harvested trays
-    active = Tray.objects.filter(wasted_on__isnull=True).exclude(id__in=Harvest.objects.values('tray'))
+    active = Tray.objects.filter(wasted_on__isnull=True, wasted_in__isnull=True).exclude(id__in=Harvest.objects.values('tray'))
     # group trays by name and date
     grouped = active.values('name', 'start').annotate(
         qtt=models.Count('name'),
@@ -104,7 +104,7 @@ def filter_tray(ob, data, state):
     if data["search"] or filter_name not in {"days", "end"}:
         return trayser(state, filter_data(ob, data))
 
-    serialized = [row.serialize() for row in Tray.objects.filter(wasted_on__isnull=True)]
+    serialized = [row.serialize() for row in Tray.objects.filter(wasted_on__isnull=True, wasted_in__isnull=True)]
     sorted_data = sorted(serialized, key=lambda row: row[filter_name])
     if state == "active":
         active = [row for row in sorted_data if not row["harvest"]]

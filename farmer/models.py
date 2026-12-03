@@ -56,6 +56,10 @@ class Tray(models.Model):
     medium_weight = models.IntegerField()
     seeds_weight = models.IntegerField()
     fname = models.CharField(max_length=255)
+    wasted_in = models.ForeignKey(
+        "BulkHarvest", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="wasted_trays", editable=False,
+    )
     wasted_on = models.DateField(null=True, blank=True)
     location = models.CharField(max_length=255, blank=True)
 
@@ -159,6 +163,8 @@ class BulkHarvest(models.Model):
         super().save(*args, **kwargs)
 
     def serialize(self):
+        # Waste belongs to the batch but contributes no weight to the harvest.
+        wasted = list(self.wasted_trays.all())
         # Total yield weight
         totalweight = self.PacksWeight + self.MixWeight + self.loose_grams
         totalmedium = self.MediumWeightpacks + self.MediumWeightMix + self.loose_medium_ml
@@ -170,6 +176,10 @@ class BulkHarvest(models.Model):
             "product": self.Product,
             "medium": self.MediumMix,
             "trays_QTT": self.Trays,
+            "selected_count": self.Trays + len(wasted),
+            "wasted_count": len(wasted),
+            "wasted_medium": sum(t.medium_weight for t in wasted),
+            "wasted_seeds": sum(t.seeds_weight for t in wasted),
             "date": self.Harvestdate,
             "packs_QTT": self.PacksQtt,
             "packs_weight": self.PacksWeight,

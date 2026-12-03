@@ -102,10 +102,12 @@
                         <tr><th> Medium </th>
                             <td class="medium">{{i.medium}}</td>
                         </tr>
-                        {% if i.trays_QTT %}
-                            <tr><th> Trays </th>
-                                <td class="trays_qtt">{{i.trays_QTT}}</td>
-                            </tr>
+                        <tr><th>Selected trays</th><td>{{ i.selected_count }}</td></tr>
+                        <tr><th>Harvested trays</th><td class="trays_qtt">{{ i.trays_QTT }}</td></tr>
+                        <tr><th>Wasted trays</th><td>{{ i.wasted_count }}</td></tr>
+                        {% if i.wasted_count %}
+                            <tr><th>Wasted medium</th><td>{{ i.wasted_medium }} mL</td></tr>
+                            <tr><th>Wasted seeds</th><td>{{ i.wasted_seeds }} g</td></tr>
                         {% endif %}
                         <tr><th> Harvest </th>
                             <td class="date">{{i.date}}</td>
@@ -146,12 +148,12 @@
                             </tr>
                         {% endif %}
                         {% if i.total_medium %}
-                            <tr><th> Total Medium </th>
+                            <tr><th> Harvested medium </th>
                                 <td class="total_medium">{{i.total_medium}} mL</td>
                             </tr> 
                         {% endif %}
                         {% if i.total_seeds %}
-                            <tr><th> Total Seeds </th>
+                            <tr><th> Harvested seeds </th>
                                 <td class="total_seeds">{{i.total_seeds}} gr</td>
                             </tr>
                         {% endif %}
@@ -159,21 +161,6 @@
                             <tr><th> Total Yield </th>
                                 <td class="total_weight">{{i.total_weight}} gr</td>
                             </tr>
-                        {% endif %}
-                        {% if i.loose_grams %}
-                        <tr><th>Loose crop kept at harvest</th><td>{{ i.loose_grams }} g</td></tr>
-                        <tr><th>Loose crop discarded</th><td>
-                            {% if i.discarded_on %}
-                                {{ i.discarded_grams }} g on {{ i.discarded_on }}
-                            {% else %}
-                                <form action="{% url 'close_loose_crop' i.id %}" method="post">
-                                    {% csrf_token %}
-                                    <label>Final discard (g) <input type="number" name="grams" min="0" max="{{ i.loose_grams }}" required></label>
-                                    <label>Date <input type="date" name="date" min="{{ i.date|date:'Y-m-d' }}" value="{% now 'Y-m-d' %}" required></label>
-                                    <button type="submit">Close loose crop</button>
-                                </form>
-                            {% endif %}
-                        </td></tr>
                         {% endif %}
                         <tr><th>Action</th>
                             <td>
@@ -195,14 +182,4 @@
     <h1>Nothing here </h1>
 {% endif %}
 
-{% if waste_rows %}
-<h2>Whole trays discarded</h2>
-<table class="report_table">
-    <tr><th>Date</th><th>Tray</th><th>Medium</th><th>Volume</th><th>Seeds</th></tr>
-    {% for tray in waste_rows %}
-        <tr><td>{{ tray.wasted_on }}</td><td>{{ tray.fname }}</td><td>{{ tray.medium }}</td>
-            <td>{{ tray.medium_weight }} mL</td><td>{{ tray.seeds_weight }} g</td></tr>
-    {% endfor %}
-</table>
-{% endif %}
 {% endblock %}

@@ -83,7 +83,7 @@ def validate_selected_trays(form, trays):
             "All selected trays must use the same product and medium.",
         )
 
-    if any(tray.wasted_on for tray in trays):
+    if any(tray.wasted_on or tray.wasted_in_id for tray in trays):
         form.add_error(None, "A selected tray was already wasted.")
 
     if Harvest.objects.filter(tray_id__in=[tray.id for tray in trays]).exists():
@@ -98,21 +98,25 @@ def validate_selected_trays(form, trays):
 
 def save_bulk_harvest(form, trays):
     """Create a bulk harvest and all per-tray harvest records."""
+    # The form count includes waste. Only productive trays share the yield.
+    count = len(trays) - form.cleaned_data["wasted_trays"]
+    productive, wasted = trays[:count], trays[count:]
     bulk_harvest = form.save(commit=False)
-    bulk_harvest.save(material_totals=(sum(t.medium_weight for t in trays),
-                                      sum(t.seeds_weight for t in trays)))
-    output_per_tray = (
-        bulk_harvest.PacksWeight + bulk_harvest.MixWeight + bulk_harvest.loose_grams
-    ) / len(trays)
-    Harvest.objects.bulk_create([
-        Harvest(
-            tray=tray,
-            date=bulk_harvest.Harvestdate,
-            output=output_per_tray,
-            bulkh=bulk_harvest,
-        )
-        for tray in trays
-    ])
+    bulk_harvest.Trays = count
+    bulk_harvest.save(material_totals=(
+        sum(t.medium_weight for t in productive),
+        sum(t.seeds_weight for t in productive),
+    ))
+    if wasted:
+        Tray.objects.filter(pk__in=[t.pk for t in wasted]).update(wasted_in=bulk_harvest)
+    if productive:
+        # Distribute leftover whole grams so tray outputs reconcile to the batch.
+        grams, remainder = divmod(bulk_harvest.PacksWeight + bulk_harvest.MixWeight, count)
+        Harvest.objects.bulk_create([
+            Harvest(tray=tray, date=bulk_harvest.Harvestdate,
+                    output=grams + (index < remainder), bulkh=bulk_harvest)
+            for index, tray in enumerate(productive)
+        ])
     return bulk_harvest
 
 
