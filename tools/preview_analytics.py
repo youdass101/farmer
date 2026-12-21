@@ -17,7 +17,12 @@ from django.conf import settings
 
 ARTIFACTS = ROOT / ".test-artifacts"
 ARTIFACTS.mkdir(exist_ok=True)
-settings.DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": str(ARTIFACTS / "analytics-preview.sqlite3")}}
+PREVIEW_PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+# Each preview port has its own disposable database and private attachment root.
+# In particular, browser photo tests must never write into the application's
+# normal RESEARCH_IMAGE_ROOT, even though their SQL database is already isolated.
+settings.DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": str(ARTIFACTS / f"analytics-preview-{PREVIEW_PORT}.sqlite3")}}
+settings.RESEARCH_IMAGE_ROOT = ARTIFACTS / f"private-research-preview-{PREVIEW_PORT}"
 settings.ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 
@@ -41,11 +46,12 @@ class PreviewUserMiddleware:
 def main():
     """Take optional CLI port (default 8765) and run a localhost preview server.
 
-    Creates/migrates only .test-artifacts/analytics-preview.sqlite3, seeds demo
+    Creates/migrates only .test-artifacts/analytics-preview-PORT.sqlite3, seeds demo
     records once, and compiles SCSS into analytics-preview.css. Connects the real
     app routes/templates to this isolated DB and preview-only authentication.
     Blocks until the server stops; produces preview files and HTTP responses,
-    never reads/writes the farm DB or changes tracked CSS. Requires Django and
+    uses a per-port private photo root, and never reads/writes the farm DB or
+    changes tracked CSS. Requires Django and
     either sass-embedded or an already generated preview stylesheet.
     """
     settings.MIDDLEWARE = [*settings.MIDDLEWARE, "__main__.PreviewUserMiddleware"]
@@ -103,7 +109,7 @@ def main():
                         path("", include("Capstone.urls"))]
     sys.modules[urls.__name__] = urls
     settings.ROOT_URLCONF = urls.__name__
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    port = PREVIEW_PORT
     print(f"Synthetic analytics preview: http://127.0.0.1:{port}/waste?period=custom&start=2026-12-01&end=2026-12-21", flush=True)
     with make_server("127.0.0.1", port, get_wsgi_application()) as server:
         server.serve_forever()

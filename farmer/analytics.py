@@ -587,7 +587,11 @@ def production_dashboard(filters):
     # Historical broken links are surfaced rather than silently repaired or inferred.
     batches = scoped_bulks(filters, start, end)
     unreconciled = batches.annotate(linked_trays=Count("harvest")).exclude(Trays=F("linked_trays")).count()
-    return {"cards": metric_cards(definitions, current, previous), "crops": crops,
+    # Count separate R&D snapshots once by seeding date. Commercial counters above
+    # are unchanged; templates must keep these figures in an explicitly R&D panel.
+    from .research_services import research_materials
+    return {"research_materials": research_materials(filters, start, end),
+            "cards": metric_cards(definitions, current, previous), "crops": crops,
             "charts": overview_charts, "history_charts": charts, "snapshot": live_snapshot(filters),
             "summary": current, "comparisons": comparisons(definitions, current, previous),
             "previous_start": prev_start, "previous_end": prev_end,

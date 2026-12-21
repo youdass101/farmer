@@ -1,0 +1,11 @@
+{% comment %}Input: materials from research_materials/material_totals. Exact seeding-period g/mL totals are separate from commercial counters; None is unmeasured.{% endcomment %}
+<section class="insights-panel" aria-label="Research material consumption">
+    <h3>R&amp;D material consumption · Separate from commercial production</h3>
+    <p>Actual quantities for experimental trays seeded in the selected scope. These figures are excluded from commercial production and waste averages.</p>
+    <div class="insights-live__metrics">
+        <div><strong>{{ materials.trays }}</strong><span>Testing trays seeded</span></div>
+        <div><strong>{% if materials.seeds == None %}Unknown{% else %}{{ materials.seeds|floatformat:"-3" }} g{% endif %}</strong><span>Recorded seeds</span></div>
+        <div><strong>{% if materials.medium == None %}Unknown{% else %}{{ materials.medium|floatformat:"-2" }} mL{% endif %}</strong><span>Recorded growing medium</span></div>
+    </div>
+    <p>{{ materials.unknown_seeds }} tray(s) have unmeasured seed quantity; {{ materials.unknown_medium }} have unmeasured medium quantity. Recorded sums are incomplete when quantities are unknown.</p>
+</section>

@@ -142,3 +142,6 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'  # or os.path.join(BASE_DIR, '
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Keep R&D attachments outside public MEDIA_ROOT; serve through authenticated URLs.
+RESEARCH_IMAGE_ROOT = BASE_DIR / 'private_research_media'

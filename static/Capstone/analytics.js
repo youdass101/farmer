@@ -223,8 +223,9 @@
         const form = document.querySelector('.insights-filters');
         if (!form) return;
         const period = form.querySelector('[name="period"]');
-        const update = () => form.querySelectorAll('[data-custom-date]').forEach(field => { field.hidden = period.value !== 'custom'; });
-        period.addEventListener('change', update); update();
+        // R&D reuses the filter shell with explicit dates rather than preset codes.
+        const update = () => { if (period) form.querySelectorAll('[data-custom-date]').forEach(field => { field.hidden = period.value !== 'custom'; }); };
+        if (period) { period.addEventListener('change', update); update(); }
         form.addEventListener('submit', () => {
             document.querySelector('.insights').setAttribute('aria-busy', 'true');
             form.querySelector('button[type="submit"]').textContent = 'Loading…';

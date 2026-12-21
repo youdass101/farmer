@@ -1,0 +1,41 @@
+@use "index" as dashboard;
+
+// Imported through _all.scss; shares the analytics shell without editing CSS or
+// style.scss. These classes connect research/*.html to the existing theme.
+.research {
+  // Navigation and status badges use existing theme surfaces and touch targets.
+  .research-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin: 1rem 0 1.5rem; }
+  .research-actions a { display: inline-flex; align-items: center; min-height: 44px; padding: .6rem .8rem; border: 1px solid dashboard.$index-border; border-radius: .5rem; }
+  .research-status { display: inline-block; padding: .5rem .75rem; border: 1px solid #77bc8c; border-radius: 2rem; color: #b6e7c2; font-size: .9rem; }
+  .research-status--wasted { border-color: #d9a171; color: #ffceb0; }
+  // Forms preserve a quick-note path; optional measurements expand natively.
+  .research-form { display: flex; flex-direction: column; gap: 1rem; width: 100%; align-items: stretch; }
+  .research-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .research-field { min-width: 0; label { display: block; margin: 0 0 .4rem; color: #c3dee4; } }
+  .research-field input:not([type="checkbox"]), .research-field textarea, .research-field select { display: block; width: 100%; max-width: 100%; margin: 0; background: #102d3a; color: #edfcff; border: 1px solid #577a87; }
+  .research-field input[type="checkbox"] { width: 24px; height: 24px; }
+  .research-field textarea { min-height: 90px; }
+  .research-field input[type="file"] { white-space: normal; overflow-wrap: anywhere; font-size: .9rem; }
+  .research-field small { display: block; color: #b5d1d9; margin-top: .4rem; }
+  .research-field--invalid { padding: .6rem; border-left: 3px solid #ffb783; }
+  .research-optional { border: 1px solid dashboard.$index-border; border-radius: .6rem; padding: .8rem; summary { cursor: pointer; min-height: 44px; padding: .5rem; } }
+  // Initial snapshots and chronological observations share readable fact grids.
+  .research-facts { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 2fr); gap: .5rem 1rem; margin: 1rem 0; dt { color: #b5d1d9; } dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; } }
+  .research-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .research-recent, .research-timeline { padding: 0; list-style: none; }
+  .research-recent li { padding: .8rem 0; border-bottom: 1px solid dashboard.$index-border; span { display: block; color: #b5d1d9; margin: .4rem 0; } }
+  .research-timeline > li { border-left: 3px solid #77bc8c; }
+  .research-timeline header { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; justify-content: space-between; time { color: #b5d1d9; } }
+  // Authenticated thumbnails link to full-size views; long descriptions wrap.
+  .research-photos { display: flex; flex-wrap: wrap; gap: 1rem; figure { width: 180px; max-width: 100%; margin: .5rem 0; } img { display: block; width: 100%; height: 140px; object-fit: cover; border-radius: .6rem; } figcaption { font-size: .85rem; overflow-wrap: anywhere; margin-top: .5rem; } }
+  .research-context-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; > article { min-width: 0; } h4 { font-size: 1.1rem; } }
+  .research-comparison td { max-width: 300px; min-width: 170px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
+// Match the shared mobile breakpoint; overflow belongs inside comparison tables.
+@media (max-width: 700px) {
+  .research .research-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .research .research-facts { grid-template-columns: minmax(0, 1fr); gap: .3rem; dd { margin-bottom: .7rem; } }
+  .research .research-context-grid { grid-template-columns: minmax(0, 1fr); }
+  .research .research-actions a { flex: 1 1 auto; justify-content: center; }
+}

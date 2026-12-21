@@ -225,7 +225,7 @@ class TrayWriteTests(TestCase):
 class TrayNumberMigrationTests(TransactionTestCase):
     def test_legacy_duplicates_keep_ids_numbers_and_harvest_links(self):
         before = [("farmer", "0028_bulk_tray_waste")]
-        after = [("farmer", "0030_tray_waste_reasons")]
+        after = [("farmer", "0031_research_and_journals")]
         executor = MigrationExecutor(connection)
         executor.migrate(before)
         try:

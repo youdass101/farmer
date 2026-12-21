@@ -1,6 +1,9 @@
 # farmer Web Application 
 ## Analytics maintenance
 
+Phase 3 is documented in [Research & Development](docs/research.md), including
+model/service connections, private photo storage, migration and test instructions.
+
 See [Waste and production analytics](docs/analytics.md) for the request-to-database
 data flow, helper inputs/outputs, template/JavaScript connections, formulas,
 migrations and isolated test/preview commands. Python docstrings and component

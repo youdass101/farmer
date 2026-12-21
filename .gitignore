@@ -7,4 +7,5 @@ venv/
 staticfiles/
 django.log
 media/
+private_research_media/
 staticfiles/CACHE/manifest.json

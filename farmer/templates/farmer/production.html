@@ -34,6 +34,7 @@ and chart_group targets. Column order must match finish_production.performance_v
         {% if summary.invalid_durations %}<p class="insights-note">{{ summary.invalid_durations }} harvest record(s) precede their seeding date and are excluded from average growing duration.</p>{% endif %}
         {% include "farmer/analytics_charts.html" with chart_group="overview-chart-data" %}
         {% include "farmer/analytics_comparison.html" %}
+        {% include "farmer/research/materials.html" with materials=research_materials %}
     </section>
     <section id="crop-performance" class="insights-tab insights-panel" aria-labelledby="crop-title">
         <h3 id="crop-title">Crop performance</h3>

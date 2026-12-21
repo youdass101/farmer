@@ -5,11 +5,13 @@ are written under .test-artifacts; no production database or CSS file is changed
 """
 from pathlib import Path
 import json
+import sys
 
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "http://127.0.0.1:8765"
+# Optional port lets the commercial regression checks share a fresh R&D preview.
+BASE = f"http://127.0.0.1:{int(sys.argv[1]) if len(sys.argv) > 1 else 8765}"
 PERIOD = "?period=custom&start=2026-12-01&end=2026-12-21&group=week"
 
 

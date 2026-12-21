@@ -316,6 +316,10 @@ class Harvest(models.Model):
     class Meta:
         # Harvest counts and duration/input totals use harvest date, not seeding.
         indexes = [models.Index(fields=["date"], name="harvest_date_analytics")]
+
+
+# Discover R&D tables without including their inputs/outcomes in commercial queries.
+from .research_models import Experiment, TestingTray, JournalEntry, JournalImage
   
 
     

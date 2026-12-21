@@ -3,3 +3,5 @@
 @forward "plant";
 // Publish the dashboard/editor styles through the existing style.scss build.
 @forward "analytics";
+// R&D reuses analytics components and adds journal/forms/comparison-specific rules.
+@forward "research";

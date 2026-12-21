@@ -1,8 +1,9 @@
 # Waste and production analytics
 
 Implemented on local `dev1.0`, based on the existing waste and duplicate-number
-fixes. Phases 1 and 2 are included. R&D journals, production predictions and AI API
-integrations are future work, not part of this update.
+fixes. This guide covers Phases 1 and 2. Phase 3 is documented in
+[Research & Development](research.md); production predictions and AI API
+integrations remain future work.
 
 ## Features
 
@@ -246,7 +247,8 @@ were preserved. The backup itself and the live database were not modified.
 For synthetic browser testing, install the optional development tools
 `sass-embedded` and `playwright`, then run `tools/preview_analytics.py` and
 `tools/test_analytics_browser.py`. The preview listens on localhost only and uses
-its own `.test-artifacts/analytics-preview.sqlite3`. Its automatic synthetic login
+its own `.test-artifacts/analytics-preview-PORT.sqlite3` and private preview photo
+root. Its automatic synthetic login
 exists only inside this helper, never in production settings. Screenshots are
 stored under `.test-artifacts`. Browser tests cover 1440px, 390px and 320px layouts,
 tabs, series toggles, data tables, sorting, invalid filters and mixed-reason entry.
