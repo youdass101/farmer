@@ -1,4 +1,22 @@
 # farmer Web Application 
+## Tray numbering migration
+
+Migration `0029_safe_tray_numbers` preserves existing tray IDs, numbers, labels and
+harvest links. It marks additional rows in each existing duplicate product/number
+group as legacy exceptions and seeds a persistent product counter from existing
+numbers. No backup file is modified and no existing tray is renumbered or deleted.
+Apply migrations with `python manage.py migrate` before running the updated app.
+If restoring an older backup with duplicate tray numbers, restore it into the
+schema at migration `0028_bulk_tray_waste` before applying `0029`.
+
+New trays and product changes allocate numbers under a product row lock. Deleted
+numbers are not reused after this counter is initialized; numbers deleted before
+the migration cannot be recovered. Normal saves preserve unchanged legacy numbers.
+The database enforces unique product/number pairs for non-legacy rows. Do not use
+`bulk_create`, `bulk_update`, or `QuerySet.update` to assign tray identities: these
+bypass the allocator and counter. Use `Tray.save()` or `create_trays()` instead.
+The legacy flag and product counter are internal fields, not editable form inputs.
+
 This web application is a microgreens farm tracking application, where users can create plants, mediums, and trays that have been seeded, to track the progress and know when to harvest active trays. Users can view trays history, plant or medium information details and can edit and update them.
 This application is built using django, HTML, css,and javascript.
 In the back end, I am using the Django framework, in the front end I am using the javascript.

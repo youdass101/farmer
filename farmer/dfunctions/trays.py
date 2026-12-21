@@ -4,10 +4,9 @@ import json
 
 from django.core import signing
 from django.db import transaction
-from django.db.models import Max
 
 from ..forms import Dnewtray
-from ..models import Plant, Tray, TrayCreationRequest
+from ..models import Tray, TrayCreationRequest
 from .bulkharvest import parse_tray_ids
 
 SELECTION_SALT = "farmer.tray-batch"
@@ -37,13 +36,11 @@ def create_trays(data, user):
             if submission.user_id != user.pk or submission.payload_hash != digest:
                 raise TrayValidationError(form, "This submission was already used. Reload the page before creating another batch.")
             return
-        # Lock a stable parent row, including when this product has no trays yet.
-        Plant.objects.select_for_update().get(pk=values["name"].pk)
-        last = Tray.objects.filter(name=values["name"]).aggregate(number=Max("number"))["number"] or 0
-        for offset in range(1, values["count"] + 1):
+        # Tray.save allocates numbers under the product lock for every write path.
+        for _ in range(values["count"]):
             Tray.objects.create(
                 name=values["name"], medium=values["medium"], start=values["start"],
-                number=last + offset, seeds_weight=values["seeds_weight"],
+                seeds_weight=values["seeds_weight"],
                 medium_weight=values["medium_weight"],
             )
 
@@ -82,6 +79,6 @@ def edit_batch(data):
         for form in forms:
             if not form.is_valid():
                 raise TrayValidationError(form)
-        # Number is deliberately excluded from Dnewtray: each instance keeps its own.
+        # Tray.save preserves numbers for ordinary edits and allocates on product changes.
         for form in forms:
             form.save()

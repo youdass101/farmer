@@ -5,6 +5,13 @@ from .models import *
 admin.site.register(User)
 admin.site.register(Plant)
 admin.site.register(Medium)
-admin.site.register(Tray)
+
+
+@admin.register(Tray)
+class TrayAdmin(admin.ModelAdmin):
+    # All numbering goes through Tray.save, including product edits in admin.
+    readonly_fields = ("number", "fname")
+
+
 admin.site.register(BulkHarvest)
 admin.site.register(Harvest)

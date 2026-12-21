@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, router, transaction
 from django.contrib.auth.models import AbstractUser
 from datetime import datetime, timedelta
 from django.conf import settings
@@ -27,6 +27,19 @@ class Plant(models.Model):
     medium_weight = models.IntegerField()
     packweight = models.IntegerField()
     active = models.BooleanField(default=True)
+    last_tray_number = models.PositiveBigIntegerField(default=0, editable=False)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            # Product forms and stale instances must never rewind the allocator.
+            fields = kwargs.get("update_fields")
+            if fields is None:
+                fields = {
+                    field.name for field in self._meta.concrete_fields
+                    if not field.primary_key and field.attname not in self.get_deferred_fields()
+                }
+            kwargs["update_fields"] = set(fields) - {"last_tray_number"}
+        super().save(*args, **kwargs)
 
     def clean(self):
         self.name = self.name.capitalize()
@@ -51,6 +64,7 @@ class Medium(models.Model):
 class Tray(models.Model):
     name = models.ForeignKey(Plant, on_delete=models.PROTECT)
     number = models.IntegerField()
+    legacy_number = models.BooleanField(default=False, editable=False)
     medium = models.ForeignKey(Medium, on_delete=models.PROTECT)
     start = models.DateTimeField()
     medium_weight = models.IntegerField()
@@ -63,14 +77,67 @@ class Tray(models.Model):
     wasted_on = models.DateField(null=True, blank=True)
     location = models.CharField(max_length=255, blank=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["name", "number"],
+                condition=models.Q(legacy_number=False),
+                name="unique_current_tray_number",
+            ),
+        ]
+
     @property
     def nameit(self):
         
         self.fname = str(self.name) + str(self.number)
 
     def save(self, *args, **kwargs):
-          self.nameit
-          super(Tray, self).save(*args, **kwargs)
+        using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            update_fields = set(update_fields)
+            if not update_fields:
+                return
+        with transaction.atomic(using=using):
+            previous = None
+            if self.pk is not None and not self._state.adding:
+                previous = type(self).objects.using(using).select_for_update().filter(pk=self.pk).values(
+                    "name_id", "number", "legacy_number",
+                ).first()
+            # A partial save must use the identity that will actually be persisted.
+            name_id = self.name_id
+            number = self.number
+            if previous and update_fields is not None:
+                if not {"name", "name_id"} & update_fields:
+                    name_id = previous["name_id"]
+                if "number" not in update_fields:
+                    number = previous["number"]
+            changed = previous is None or (name_id, number) != (previous["name_id"], previous["number"])
+            if changed:
+                plant = Plant.objects.using(using).select_for_update().get(pk=name_id)
+                # The persisted counter survives tray deletion and product changes.
+                maximum = type(self).objects.using(using).filter(name_id=name_id).aggregate(
+                    maximum=models.Max("number"),
+                )["maximum"] or 0
+                last = max(plant.last_tray_number, maximum)
+                if previous is not None and name_id != previous["name_id"]:
+                    number = last + 1
+                elif number is None or number <= last:
+                    number = last + 1
+                self.number = number
+                self.legacy_number = False
+                Plant.objects.using(using).filter(pk=name_id).update(last_tray_number=number)
+            elif previous:
+                # Legacy exceptions are retained only while their identity is unchanged.
+                self.legacy_number = previous["legacy_number"]
+            plant_name = Plant.objects.using(using).get(pk=name_id).name
+            self.fname = f"{plant_name} {number}"
+            if update_fields is not None:
+                update_fields.add("fname")
+                if changed:
+                    update_fields.update({"number", "legacy_number"})
+                kwargs["update_fields"] = update_fields
+            super().save(*args, **kwargs)
 
 
     def __str__(self):

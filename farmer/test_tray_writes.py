@@ -3,7 +3,8 @@ from unittest.mock import patch
 
 from django.core import signing
 from django.test import TestCase, TransactionTestCase, skipUnlessDBFeature
-from django.db import close_old_connections
+from django.db import close_old_connections, connection, IntegrityError, transaction
+from django.db.migrations.executor import MigrationExecutor
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from django.urls import reverse
@@ -132,6 +133,8 @@ class TrayWriteTests(TestCase):
                 create_trays(data, self.user)
         self.assertEqual(Tray.objects.count(), 0)
         self.assertEqual(TrayCreationRequest.objects.count(), 0)
+        self.plant.refresh_from_db()
+        self.assertEqual(self.plant.last_tray_number, 0)
         create_trays(data, self.user)
         self.assertEqual(Tray.objects.count(), 2)
 
@@ -144,6 +147,117 @@ class TrayWriteTests(TestCase):
 
     def test_each_new_form_has_a_fresh_submission_id(self):
         self.assertNotEqual(Dnewtray().initial["submission_id"], Dnewtray().initial["submission_id"])
+
+    def other_plant(self):
+        return Plant.objects.create(name="Radish", seeds=20, pressure=1, blackout=1,
+                                    harvest=7, medium_weight=400, packweight=50)
+
+    def test_product_change_allocates_distinct_numbers_for_entire_batch(self):
+        selected = [self.tray(1), self.tray(2)]
+        target = self.other_plant()
+        existing = self.tray(3)
+        existing.name = target
+        existing.save()
+        edit_batch(self.edit_data(selected, name=target.pk))
+        self.assertEqual(list(Tray.objects.filter(name=target).order_by("number").values_list(
+            "number", flat=True)), [1, 2, 3])
+        self.assertEqual(Tray.objects.values("fname").distinct().count(), 3)
+
+    def test_single_tray_product_change_uses_model_allocator(self):
+        from .dfunctions.edititems import updateitem
+        selected = self.tray(1)
+        target = self.other_plant()
+        Tray.objects.create(name=target, number=1, medium=self.medium,
+                            start=self.started, medium_weight=400, seeds_weight=20)
+        self.assertTrue(updateitem(self.data(type="edit", id=selected.pk, name=target.pk), Tray, Dnewtray))
+        selected.refresh_from_db()
+        self.assertEqual((selected.number, selected.fname), (2, "Radish 2"))
+
+    def test_deleted_highest_number_is_never_reused(self):
+        self.tray(100).delete()
+        create_trays(self.data(), self.user)
+        self.assertEqual(list(Tray.objects.order_by("number").values_list("number", flat=True)), [101, 102])
+
+    def test_stale_product_save_cannot_rewind_counter_after_deletion(self):
+        self.tray(100).delete()
+        self.plant.seeds = 25
+        self.plant.save()
+        self.assertEqual(self.tray(1).number, 101)
+
+    def test_new_tray_cannot_request_legacy_exception(self):
+        first = self.tray(1)
+        second = Tray.objects.create(name=self.plant, number=first.number,
+                                    legacy_number=True, medium=self.medium,
+                                    start=self.started, medium_weight=400, seeds_weight=20)
+        self.assertEqual(second.number, 2)
+        self.assertFalse(second.legacy_number)
+
+    def test_direct_saves_allocate_above_existing_or_deleted_numbers(self):
+        first = self.tray(20)
+        second = self.tray(20)
+        self.assertEqual(second.number, 21)
+        first.delete()
+        second.delete()
+        self.assertEqual(self.tray(20).number, 22)
+
+    def test_database_rejects_duplicate_numbers_even_if_save_is_bypassed(self):
+        first, second = self.tray(1), self.tray(2)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Tray.objects.filter(pk=second.pk).update(number=first.number)
+
+    def test_partial_product_save_persists_new_number_and_label(self):
+        selected = self.tray(7)
+        selected.name = self.other_plant()
+        selected.save(update_fields=["name"])
+        selected.refresh_from_db()
+        self.assertEqual((selected.number, selected.fname), (1, "Radish 1"))
+
+    def test_partial_save_ignores_unsaved_identity_changes(self):
+        selected = self.tray(7)
+        selected.name = self.other_plant()
+        selected.number = 500
+        selected.location = "Shelf A"
+        selected.save(update_fields=["location"])
+        selected.refresh_from_db()
+        self.assertEqual((selected.name_id, selected.number, selected.fname), (self.plant.pk, 7, "Pea 7"))
+
+
+class TrayNumberMigrationTests(TransactionTestCase):
+    def test_legacy_duplicates_keep_ids_numbers_and_harvest_links(self):
+        before = [("farmer", "0028_bulk_tray_waste")]
+        after = [("farmer", "0029_safe_tray_numbers")]
+        executor = MigrationExecutor(connection)
+        executor.migrate(before)
+        try:
+            apps = executor.loader.project_state(before).apps
+            plant = apps.get_model("farmer", "Plant").objects.create(
+                name="Legacy pea", seeds=20, pressure=1, blackout=1,
+                harvest=7, medium_weight=400, packweight=50)
+            medium = apps.get_model("farmer", "Medium").objects.create(name="Soil", soil=100, coco=0)
+            OldTray = apps.get_model("farmer", "Tray")
+            fields = dict(name_id=plant.pk, medium_id=medium.pk, number=50,
+                          fname="Legacy pea 50", start=timezone.now(), medium_weight=400, seeds_weight=20)
+            first = OldTray.objects.create(**fields)
+            second = OldTray.objects.create(**fields)
+            harvest = apps.get_model("farmer", "Harvest").objects.create(
+                tray_id=second.pk, date=timezone.now().date(), output=100)
+            executor = MigrationExecutor(connection)
+            executor.migrate(after)
+            self.assertEqual(list(Tray.objects.order_by("pk").values_list("pk", "number", "fname", "legacy_number")),
+                             [(first.pk, 50, "Legacy pea 50", False), (second.pk, 50, "Legacy pea 50", True)])
+            self.assertEqual(Harvest.objects.get(pk=harvest.pk).tray_id, second.pk)
+            legacy = Tray.objects.get(pk=second.pk)
+            legacy.location = "Shelf B"
+            legacy.save()
+            legacy.refresh_from_db()
+            self.assertTrue(legacy.legacy_number)
+            self.assertEqual(legacy.number, 50)
+            Tray.objects.all().delete()
+            new = Tray.objects.create(**fields)
+            self.assertEqual(new.number, 51)
+            self.assertFalse(new.legacy_number)
+        finally:
+            MigrationExecutor(connection).migrate(after)
 
 
 class ConcurrentTrayCreationTests(TransactionTestCase):
