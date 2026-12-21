@@ -3,6 +3,7 @@
 __pycache__/
 venv/
 .test-deps/
+.test-artifacts/
 staticfiles/
 django.log
 media/

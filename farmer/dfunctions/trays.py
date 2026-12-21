@@ -21,6 +21,14 @@ class TrayValidationError(Exception):
 
 
 def create_trays(data, user):
+    """Take tray-form POST data and its owner; create one batch or reject it.
+
+    Dnewtray validates the fields; TrayCreationRequest identifies retries by
+    submission id, owner and payload. Tray.save allocates each persistent number.
+    Returns None for success/already completed retries; raises TrayValidationError
+    for invalid/conflicting input. All new trays and retry metadata commit together.
+    Used by both index and traylist creation views, independently of analytics.
+    """
     form = Dnewtray(data)
     if not form.is_valid():
         raise TrayValidationError(form)

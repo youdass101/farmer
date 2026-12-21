@@ -86,6 +86,7 @@
             <form action ="/harvest" method="POST">
                 {% csrf_token %}
                 {{bulkharvest}}
+                {% include "farmer/waste_reason_editor.html" %}
                 <input name="id" id="bulkharvest" value="{{bulk_tray_ids}}" hidden>
                 <button type="submit" name="type" value="bulknew">Harvest</button>
             </form>
@@ -93,3 +94,4 @@
     </div>
 </div>
 {%endblock%}
+{% block scripts %}{% load static %}<script src="{% static 'Capstone/waste_reasons.js' %}" defer></script>{% endblock %}

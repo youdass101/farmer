@@ -1,0 +1,47 @@
+{% extends "farmer/layout.html" %}
+{% load static %}
+{% comment %}
+Page reached through urls.waste -> analytics_views.waste -> waste_dashboard().
+Input: validated filter form, cards/charts, coverage warnings, prior comparison
+and details_page/pagination_query added by the view. Output: read-only waste HTML.
+Shared components handle presentation; analytics.js supplies client interactions.
+{% endcomment %}
+{% block title %}Waste · Farmer{% endblock %}
+{% block body %}
+<main class="insights">
+    <header class="insights-heading"><span class="dashboard__eyebrow">Vitacrops production</span><h2>Waste analytics</h2><p>Understand losses, their causes and the materials behind them.</p></header>
+    {% include "farmer/analytics_filters.html" %}
+    {% if start %}
+    {% include "farmer/analytics_cards.html" %}
+    <p class="insights-note">Waste rate = wasted trays ÷ (harvested + wasted trays) resolved during the selected dates. A reason filter narrows the wasted trays; the denominator keeps all reasons. No resolved trays displays “—”. Seed and medium losses use each tray’s recorded quantities. Unrecorded reasons are Unknown.</p>
+    {% if unknown_waste_batches %}<p class="insights-note" role="status">{{ unknown_waste_batches }} historical batch(es) have no recorded waste count. Displayed waste is known recorded waste; zero recorded waste does not confirm zero historical loss.</p>{% endif %}
+    {% if not details_page.paginator.count %}<p class="insights-empty">No recorded wasted trays match these filters.</p>{% endif %}
+    {% include "farmer/analytics_charts.html" with chart_group="analytics-chart-data" %}
+    {% include "farmer/analytics_comparison.html" %}
+    <section class="insights-panel" aria-labelledby="waste-details-heading">
+        <h3 id="waste-details-heading">Waste details</h3><p>Select a column heading to sort. Identical records within a bulk harvest are grouped.</p>
+        <div class="insights-scroll"><table class="insights-table" data-sortable>
+            <thead><tr>
+                <th scope="col"><button type="button">Waste date</button></th><th scope="col"><button type="button">Crop</button></th>
+                <th scope="col"><button type="button">Growing medium</button></th><th scope="col"><button type="button">Wasted trays</button></th>
+                <th scope="col"><button type="button">Wasted seeds (g)</button></th><th scope="col"><button type="button">Wasted medium (mL)</button></th>
+                <th scope="col"><button type="button">Reason</button></th><th scope="col"><button type="button">Notes</button></th><th scope="col"><button type="button">Bulk harvest</button></th>
+            </tr></thead>
+            <tbody>{% for row in details_page %}<tr>
+                <td data-sort="{{ row.date|date:'Y-m-d' }}">{{ row.date|date:"j M Y" }}</td><td>{{ row.crop }}</td><td>{{ row.medium }}</td>
+                <td>{{ row.trays }}</td><td>{{ row.seeds }}</td><td>{{ row.growing_medium }}</td><td>{{ row.reason }}</td><td class="insights-notes">{{ row.notes|default:"—" }}</td>
+                <td>{% if row.bulk %}<a href="{% url 'report' %}?bulk={{ row.bulk }}">#{{ row.bulk }}</a>{% else %}Standalone waste{% endif %}</td>
+            </tr>{% empty %}<tr><td colspan="9">No waste records in this period.</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% if details_page.has_other_pages %}
+        <nav class="insights-pagination" aria-label="Waste details pages">
+            {% if details_page.has_previous %}<a href="?{{ pagination_query }}&amp;page={{ details_page.previous_page_number }}">Previous</a>{% endif %}
+            <span>Page {{ details_page.number }} of {{ details_page.paginator.num_pages }} · {{ details_page.paginator.count }} rows. Sorting applies to this page.</span>
+            {% if details_page.has_next %}<a href="?{{ pagination_query }}&amp;page={{ details_page.next_page_number }}">Next</a>{% endif %}
+        </nav>
+        {% endif %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'Capstone/analytics.js' %}" defer></script>{% endblock %}

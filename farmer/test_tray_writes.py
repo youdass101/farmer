@@ -225,7 +225,7 @@ class TrayWriteTests(TestCase):
 class TrayNumberMigrationTests(TransactionTestCase):
     def test_legacy_duplicates_keep_ids_numbers_and_harvest_links(self):
         before = [("farmer", "0028_bulk_tray_waste")]
-        after = [("farmer", "0029_safe_tray_numbers")]
+        after = [("farmer", "0030_tray_waste_reasons")]
         executor = MigrationExecutor(connection)
         executor.migrate(before)
         try:
@@ -241,11 +241,24 @@ class TrayNumberMigrationTests(TransactionTestCase):
             second = OldTray.objects.create(**fields)
             harvest = apps.get_model("farmer", "Harvest").objects.create(
                 tray_id=second.pk, date=timezone.now().date(), output=100)
+            OldBulk = apps.get_model("farmer", "BulkHarvest")
+            batch_fields = dict(Product_id=plant.pk, MediumMix_id=medium.pk, Trays=0,
+                                Harvestdate=timezone.now().date(), PacksQtt=0, PacksWeight=0,
+                                MixWeight=0, MediumWeightpacks=0, MediumWeightMix=0,
+                                SeedsWeightPacks=0, SeedsWeightMix=0)
+            known = OldBulk.objects.create(**batch_fields)
+            unknown = OldBulk.objects.create(**batch_fields)
+            OldTray.objects.filter(pk=first.pk).update(wasted_in_id=known.pk)
             executor = MigrationExecutor(connection)
             executor.migrate(after)
             self.assertEqual(list(Tray.objects.order_by("pk").values_list("pk", "number", "fname", "legacy_number")),
                              [(first.pk, 50, "Legacy pea 50", False), (second.pk, 50, "Legacy pea 50", True)])
             self.assertEqual(Harvest.objects.get(pk=harvest.pk).tray_id, second.pk)
+            NewBulk = executor.loader.project_state(after).apps.get_model("farmer", "BulkHarvest")
+            self.assertTrue(NewBulk.objects.get(pk=known.pk).waste_recorded)
+            self.assertFalse(NewBulk.objects.get(pk=unknown.pk).waste_recorded)
+            self.assertEqual(Tray.objects.get(pk=first.pk).wasted_in_id, known.pk)
+            self.assertEqual(Tray.objects.get(pk=first.pk).waste_reason, "unknown")
             legacy = Tray.objects.get(pk=second.pk)
             legacy.location = "Shelf B"
             legacy.save()

@@ -1,0 +1,18 @@
+{% comment %}
+Input: charts[{title, labels, unit, series[{name, values}], optional kind}] from
+analytics.py and a unique chart_group supplied by the parent page.
+Output: chart/table targets and safely serialized JSON. analytics.js connects
+targets by group/index; _analytics.scss provides their layout and colors.
+Keep chart_group unique when this component is included in multiple tabs.
+{% endcomment %}
+<section class="insights-charts" aria-label="Charts">
+{% for chart in charts %}
+    <article class="insights-panel">
+        <h3>{{ chart.title }}</h3>
+        <div class="insights-chart" data-chart-group="{{ chart_group }}" data-chart-index="{{ forloop.counter0 }}"></div>
+        <details class="chart-data"><summary>View chart data</summary><div data-chart-group="{{ chart_group }}" data-chart-table="{{ forloop.counter0 }}"></div></details>
+    </article>
+{% endfor %}
+</section>
+<div hidden data-chart-source="{{ chart_group }}">{{ charts|json_script:chart_group }}</div>
+<noscript><p>Enable JavaScript to display charts and interactive sorting. Metrics and detail tables remain available.</p></noscript>

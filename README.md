@@ -1,4 +1,11 @@
 # farmer Web Application 
+## Analytics maintenance
+
+See [Waste and production analytics](docs/analytics.md) for the request-to-database
+data flow, helper inputs/outputs, template/JavaScript connections, formulas,
+migrations and isolated test/preview commands. Python docstrings and component
+comments describe the local contracts next to the code they explain.
+
 ## Tray numbering migration
 
 Migration `0029_safe_tray_numbers` preserves existing tray IDs, numbers, labels and

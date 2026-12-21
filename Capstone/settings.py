@@ -122,7 +122,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Business date convention; analytics.py also passes BEIRUT explicitly when
+# truncating stored timestamps so presets, charts and live snapshots agree.
+TIME_ZONE = 'Asia/Beirut'
 
 USE_I18N = True
 

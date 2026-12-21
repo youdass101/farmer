@@ -1,0 +1,20 @@
+{% comment %}
+Input: comparisons[{label, current, previous, delta, unit}], previous_start/end
+from analytics.comparisons() and the dashboard builder. Output: raw-unit comparison
+table; rate deltas are percentage points. analytics.js sorts rendered rows locally.
+{% endcomment %}
+<section class="insights-panel" aria-labelledby="comparison-heading">
+    <h3 id="comparison-heading">Previous equivalent period</h3>
+    <p>{{ previous_start|date:"j M Y" }} – {{ previous_end|date:"j M Y" }}. The comparison uses the same filters and number of calendar days.</p>
+    <div class="insights-scroll">
+    <table class="insights-table" data-sortable>
+        <thead><tr><th scope="col"><button type="button">Metric</button></th><th scope="col"><button type="button">Current</button></th><th scope="col"><button type="button">Previous</button></th><th scope="col"><button type="button">Difference</button></th></tr></thead>
+        <tbody>{% for row in comparisons %}<tr>
+            <th scope="row">{{ row.label }} ({{ row.unit }})</th>
+            <td data-sort="{{ row.current|default_if_none:'' }}">{% if row.current == None %}—{% else %}{{ row.current|floatformat:"-2" }}{% endif %}</td>
+            <td data-sort="{{ row.previous|default_if_none:'' }}">{% if row.previous == None %}—{% else %}{{ row.previous|floatformat:"-2" }}{% endif %}</td>
+            <td data-sort="{{ row.delta|default_if_none:'' }}">{% if row.delta == None %}—{% else %}{{ row.delta|floatformat:"-2" }}{% if row.unit == '%' %} pp{% endif %}{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table>
+    </div>
+</section>

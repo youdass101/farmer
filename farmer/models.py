@@ -30,6 +30,12 @@ class Plant(models.Model):
     last_tray_number = models.PositiveBigIntegerField(default=0, editable=False)
 
     def save(self, *args, **kwargs):
+        """Save Plant fields while protecting the persistent tray-number counter.
+
+        Accepts Django Model.save arguments; returns None. Existing-instance
+        writes exclude last_tray_number so stale forms cannot rewind numbers.
+        Tray.save alone advances that counter under a product row lock.
+        """
         if not self._state.adding:
             # Product forms and stale instances must never rewind the allocator.
             fields = kwargs.get("update_fields")
@@ -62,6 +68,21 @@ class Medium(models.Model):
     
 
 class Tray(models.Model):
+    class WasteReason(models.TextChoices):
+        """Stable stored codes shared by entry forms, filters and analytics labels.
+
+        Renaming display labels is safe; changing codes requires a data migration.
+        Unknown is missing reason information, not an assertion of zero waste.
+        """
+        MOLD = "mold", "Mold or fungal contamination"
+        GERMINATION = "germination", "Poor germination"
+        GROWTH = "growth", "Poor growing performance"
+        QUALITY = "quality", "Poor harvest quality"
+        OVERPRODUCTION = "overproduction", "Overproduction"
+        PEST = "pest", "Pest damage"
+        OTHER = "other", "Other"
+        UNKNOWN = "unknown", "Unknown"
+
     name = models.ForeignKey(Plant, on_delete=models.PROTECT)
     number = models.IntegerField()
     legacy_number = models.BooleanField(default=False, editable=False)
@@ -75,9 +96,17 @@ class Tray(models.Model):
         related_name="wasted_trays", editable=False,
     )
     wasted_on = models.DateField(null=True, blank=True)
+    # Nbulkharvest validates the allocation; save_bulk_harvest writes these fields
+    # on the actual wasted trays. waste_rows() reads them with original inputs.
+    waste_reason = models.CharField(max_length=20, choices=WasteReason.choices, default=WasteReason.UNKNOWN)
+    waste_notes = models.TextField(blank=True)
     location = models.CharField(max_length=255, blank=True)
 
     class Meta:
+        # Date indexes serve analytics.py's seeding/waste filters; the existing
+        # conditional uniqueness constraint still guards non-legacy tray labels.
+        indexes = [models.Index(fields=["start"], name="tray_start_analytics"),
+                   models.Index(fields=["wasted_on"], name="tray_waste_date_analytics")]
         constraints = [
             models.UniqueConstraint(
                 fields=["name", "number"],
@@ -92,6 +121,14 @@ class Tray(models.Model):
         self.fname = str(self.name) + str(self.number)
 
     def save(self, *args, **kwargs):
+        """Save a tray and derive its label/number consistently across all callers.
+
+        Accepts Django Model.save arguments; returns None and writes the Tray.
+        Creation/identity changes lock the target Plant and advance its persisted
+        counter. Ordinary edits preserve numbers and legacy exceptions. Partial
+        saves update the matching label/allocated number when identity changes.
+        Called by tray creation, edit forms and admin; bulk updates bypass it.
+        """
         using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
         update_fields = kwargs.get("update_fields")
         if update_fields is not None:
@@ -188,6 +225,9 @@ class Tray(models.Model):
 
 
 class BulkHarvest(models.Model):
+    # Set by save_bulk_harvest even when wasted_trays is zero. False preserves
+    # unknown historical coverage; dashboards must not present it as known zero.
+    waste_recorded = models.BooleanField(default=False, editable=False)
     Product = models.ForeignKey(Plant, blank=True, null=True, on_delete=models.SET_NULL)
     MediumMix = models.ForeignKey(Medium, blank=True, null=True, on_delete=models.SET_NULL)
     loose_grams = models.PositiveIntegerField(default=0, blank=True)
@@ -204,6 +244,10 @@ class BulkHarvest(models.Model):
     MediumWeightMix = models.IntegerField()
     SeedsWeightPacks = models.IntegerField()
     SeedsWeightMix = models.IntegerField()
+
+    class Meta:
+        # scoped_bulks() selects historical output by this stored event date.
+        indexes = [models.Index(fields=["Harvestdate"], name="bulk_date_analytics")]
 
     def __str__(self):
         return f" name:{self.Product} start:{self.Harvestdate} Mixweight:{self.MixWeight} Packswight:{self.PacksWeight} "
@@ -268,6 +312,10 @@ class Harvest(models.Model):
     date = models.DateField()
     output = models.IntegerField()  
     bulkh = models.ForeignKey(BulkHarvest, on_delete=models.CASCADE, null=True, blank=True)
+
+    class Meta:
+        # Harvest counts and duration/input totals use harvest date, not seeding.
+        indexes = [models.Index(fields=["date"], name="harvest_date_analytics")]
   
 
     

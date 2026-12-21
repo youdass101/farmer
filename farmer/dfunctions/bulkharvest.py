@@ -97,18 +97,34 @@ def validate_selected_trays(form, trays):
 
 
 def save_bulk_harvest(form, trays):
-    """Create a bulk harvest and all per-tray harvest records."""
+    """Persist a validated form/ordered tray selection; return the BulkHarvest.
+
+    Called inside create_bulk_harvest's atomic transaction. cleaned_data contains
+    reconciled waste_allocations from Nbulkharvest.clean(). Productive trays come
+    first; the remaining whole trays receive reason/notes and a wasted_in link.
+    Stored original inputs feed batch allocations and later analytics. One
+    Harvest is created per productive tray; wasted trays have no Harvest output.
+    """
     # The form count includes waste. Only productive trays share the yield.
     count = len(trays) - form.cleaned_data["wasted_trays"]
     productive, wasted = trays[:count], trays[count:]
     bulk_harvest = form.save(commit=False)
+    bulk_harvest.waste_recorded = True
     bulk_harvest.Trays = count
     bulk_harvest.save(material_totals=(
         sum(t.medium_weight for t in productive),
         sum(t.seeds_weight for t in productive),
     ))
     if wasted:
-        Tray.objects.filter(pk__in=[t.pk for t in wasted]).update(wasted_in=bulk_harvest)
+        # The form guarantees the allocation counts cover this wasted suffix
+        # exactly. Each tray gets one reason; analytics can sum its own inputs.
+        offset = 0
+        for allocation in form.cleaned_data["waste_allocations"]:
+            assigned = wasted[offset:offset + allocation["quantity"]]
+            Tray.objects.filter(pk__in=[t.pk for t in assigned]).update(
+                wasted_in=bulk_harvest, waste_reason=allocation["reason"], waste_notes=allocation["notes"],
+            )
+            offset += allocation["quantity"]
     if productive:
         # Distribute leftover whole grams so tray outputs reconcile to the batch.
         grams, remainder = divmod(bulk_harvest.PacksWeight + bulk_harvest.MixWeight, count)

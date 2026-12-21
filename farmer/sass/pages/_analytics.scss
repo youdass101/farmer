@@ -1,0 +1,118 @@
+@use "index" as dashboard;
+
+// Included by pages/_all.scss, already loaded by the unchanged style.scss entry.
+// Styles .insights markup from waste.html/production.html and .waste-reasons from
+// the bulk-harvest editor. Theme values come from _index.scss. analytics.js emits
+// matching chart classes; layout and palette changes belong here, not in JS.
+
+// Shared analytics shell and filters.
+.insights, .insights *, .waste-reasons, .waste-reasons * { box-sizing: border-box; }
+.insights {
+  width: min(calc(100% - 2rem), 1440px);
+  margin: 0 auto 4rem;
+  min-width: 0;
+  color: #e0f7fa;
+  h2 { font-size: clamp(1.8rem, 4vw, 2.8rem); }
+  h3 { font-size: 1.1rem; line-height: 1.5; }
+  a { color: dashboard.$index-accent; }
+  button, select, input { min-height: 44px; }
+  button, input, select, textarea, a { &:focus-visible { outline: 3px solid #ffcf82; outline-offset: 3px; } }
+  [hidden] { display: none !important; }
+}
+.insights-heading { margin: 0 0 1.5rem; h2 { margin: .5rem 0; text-align: left; } p { color: #b5d1d9; } }
+.insights-filters {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: end; justify-content: flex-start; gap: 1rem;
+  width: 100%; height: auto; margin: 0; text-align: left;
+  padding: 1.25rem; background: dashboard.$index-surface;
+  border: 1px solid dashboard.$index-border; border-radius: 1rem;
+  > .errorlist { width: 100%; }
+  > a { padding: .7rem; }
+  .subbtn { margin: 0; }
+}
+.insights-field {
+  flex: 1 1 155px; min-width: 0;
+  label { display: block; font-size: .85rem; color: #bad7df; }
+  input, select { width: 100%; margin: 0; border: 1px solid #577a87; border-radius: .45rem; background: #102d3a; color: #edfcff; padding: .55rem; }
+}
+.insights-period, .insights-note { color: #bad2d8; font-size: .9rem; line-height: 1.7; margin: 1rem 0; }
+.insights .errorlist { color: #ffd3bc; padding-left: 1.2rem; }
+.insights-empty { padding: 2rem; border: 1px dashed #60818d; border-radius: .75rem; }
+
+// Metrics and the separately identified live snapshot.
+.insights-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.insights-kpi {
+  min-width: 0; padding: 1.25rem; border: 1px solid dashboard.$index-border; border-radius: 1rem; background: dashboard.$index-surface;
+  h3 { min-height: 2.8rem; color: #b5d1d9; font-size: .85rem; margin: 0 0 .8rem; }
+  p { margin: 0 0 .5rem; } strong { font-size: clamp(1.7rem, 3vw, 2.1rem); font-variant-numeric: tabular-nums; }
+  span, small { color: #b5d1d9; } .insights-kpi__name { font-size: 1.15rem; font-weight: 650; }
+}
+.insights-live { border-color: #70b683; }
+.insights-live__metrics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 1rem;
+  div { display: flex; flex-direction: column; gap: .5rem; } strong { font-size: 2rem; color: #90df9b; }
+}
+
+// Chart panels, legends and accessible source tables.
+.insights-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.insights-panel { min-width: 0; padding: 1.5rem; margin-bottom: 1.25rem; border: 1px solid dashboard.$index-border; border-radius: 1rem; background: dashboard.$index-surface; > p { color: #b5d1d9; font-size: .9rem; } }
+.insights-chart { max-height: 480px; overflow: auto; svg { display: block; width: 100%; min-width: 640px; } }
+.chart-label { fill: #c5e0e6; font-size: 16px; font-family: inherit; }
+.chart-readout { display: block; min-height: 44px; padding: .7rem .2rem; color: #c5e0e6; font-size: .85rem; }
+.chart-grid { stroke: #456574; stroke-width: 1; }
+.chart-line { fill: none; stroke: currentColor; stroke-width: 3; }
+.chart-dot, .chart-bar { fill: currentColor; }
+.chart-color--0 { color: dashboard.$index-accent; }
+// Series suffixes 0..3 match analytics.js's modulo-4 legend/geometry class names.
+.chart-color--1 { color: #90df9b; }
+.chart-color--2 { color: #ffb783; }
+.chart-color--3 { color: #c5b3ff; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.chart-series {
+  background: #173744; color: #d7edf2; padding: .4rem .7rem; border: 1px solid #668592; border-radius: .5rem;
+  &::before { content: "●"; margin-right: .4rem; }
+  &[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
+  &--0::before { color: dashboard.$index-accent; } &--1::before { color: #90df9b; }
+  &--2::before { color: #ffb783; } &--3::before { color: #c5b3ff; }
+}
+.chart-data { overflow: auto; margin-top: .75rem; summary { cursor: pointer; min-height: 44px; padding: .5rem 0; color: #b5d1d9; } }
+
+// Contained tables, pagination and progressive-enhancement tabs.
+.insights-scroll { max-width: 100%; overflow-x: auto; }
+.insights-table {
+  width: 100%; border-collapse: collapse; font-size: .9rem;
+  th, td { padding: .8rem .7rem; border-bottom: 1px solid #355360; text-align: left; vertical-align: top; white-space: nowrap; }
+  thead th { color: #c0e2e8; background: #153442; }
+  th button { padding: .2rem 0; background: transparent; color: inherit; border: 0; font-weight: 650; text-align: left; }
+  th[aria-sort="ascending"] button::after { content: " ↑"; } th[aria-sort="descending"] button::after { content: " ↓"; }
+  .insights-notes { white-space: pre-wrap; min-width: 170px; max-width: 320px; overflow-wrap: anywhere; }
+  caption { color: #b5d1d9; caption-side: top; }
+}
+.insights-pagination, .insights-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 1.25rem 0; }
+.insights-tabs a { padding: .8rem 1.2rem; border-radius: .65rem; border: 1px solid #557987; }
+.insights-tabs a[aria-selected="true"] { color: #08242e; background: dashboard.$index-accent; border-color: dashboard.$index-accent; }
+.insights-tab { scroll-margin-top: 1rem; }
+
+// Optional mixed-reason entry inside the existing bulk-harvest dialog.
+.waste-reasons {
+  margin: 1rem 0; summary { cursor: pointer; padding: .7rem 0; }
+  p { font-size: .9rem; line-height: 1.5; } button { min-height: 44px; }
+}
+.waste-reason-row {
+  padding: .8rem; margin: .7rem 0; border: 1px solid #557987; border-radius: .5rem;
+  legend { font-size: 1rem; width: auto; padding: 0 .5rem; }
+  label { display: block; } input, select, textarea { display: block; width: 100%; max-width: 100%; margin: .3rem 0 .8rem; }
+}
+#Harvestbulkpop .modal-content { max-height: 90vh; overflow-y: auto; }
+
+// Keep mobile overflow inside charts and tables, with touch-friendly controls.
+@media (max-width: 700px) {
+  .insights { width: calc(100% - 1rem); }
+  .insights-charts { grid-template-columns: minmax(0, 1fr); }
+  .insights-panel { padding: 1rem; }
+  .insights-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  .insights-kpi { padding: 1rem; }
+  .insights-field { flex-basis: 100%; }
+  .insights-filters .subbtn { width: 100%; }
+  .insights-tabs { gap: .5rem; a { flex: 1 1 auto; text-align: center; } }
+}
+@media (max-width: 380px) { .insights-kpis { grid-template-columns: minmax(0, 1fr); } }
