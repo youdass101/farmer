@@ -131,6 +131,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Harvest bulk
     const harvestbulk = document.getElementById("Harvestbulkpop");
+    const selectedCount = harvestbulk?.querySelector("#id_Trays");
+    const wastedCount = harvestbulk?.querySelector("#id_wasted_trays");
+    // Waste is a subset of the current selection, including partial harvests.
+    if (selectedCount && wastedCount) {
+        wastedCount.max = selectedCount.value;
+        selectedCount.addEventListener("input", () => {
+            wastedCount.max = selectedCount.value;
+        });
+    }
     document.querySelectorAll(".harvestbulk").forEach(button => {
         button.onclick = () => {
             const card = button.closest(".ana-cards");
@@ -145,6 +154,10 @@ document.addEventListener('DOMContentLoaded', function() {
             harvestbulk.querySelector("#harvest_title").textContent = trayName;
             harvestbulk.querySelector("#id_Trays").value = trayQuantity;
             harvestbulk.querySelector("#id_Trays").max = trayQuantity;
+            if (wastedCount) {
+                wastedCount.value = 0;
+                wastedCount.max = trayQuantity;
+            }
             harvestbulk.querySelector("#bulkharvest").value = traysIds;
             harvestbulk.style.display = "block";
         }

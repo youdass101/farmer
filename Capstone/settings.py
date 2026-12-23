@@ -122,7 +122,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Business date convention; analytics.py also passes BEIRUT explicitly when
+# truncating stored timestamps so presets, charts and live snapshots agree.
+TIME_ZONE = 'Asia/Beirut'
 
 USE_I18N = True
 
@@ -140,3 +142,6 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'  # or os.path.join(BASE_DIR, '
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Keep R&D attachments outside public MEDIA_ROOT; serve through authenticated URLs.
+RESEARCH_IMAGE_ROOT = BASE_DIR / 'private_research_media'

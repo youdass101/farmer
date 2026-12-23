@@ -1,0 +1,19 @@
+{% extends "farmer/layout.html" %}
+{% load static %}
+{% comment %}Shared R&D shell. Child views supply content; styles reuse insights components. No commercial create form context is passed.{% endcomment %}
+{% block title %}R&amp;D · Farmer{% endblock %}
+{% block body %}
+<main class="insights research">
+    <header class="insights-heading"><span class="dashboard__eyebrow">Vitacrops · Research &amp; Development</span>
+        <h2>{% block research_title %}Growing experiments{% endblock %}</h2>
+        <p>Experimental methods and observations, kept separate from commercial production.</p>
+    </header>
+    <nav class="research-actions" aria-label="Research navigation">
+        <a href="{% url 'research' %}">R&amp;D dashboard</a>
+        <a href="{% url 'research-experiment-new' %}">New experiment</a>
+        <a href="{% url 'research-tray-new' %}">New testing trays</a>
+    </nav>
+    {% block research_content %}{% endblock %}
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'Capstone/analytics.js' %}" defer></script>{% endblock %}

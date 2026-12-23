@@ -1,0 +1,33 @@
+{% extends "farmer/research/base.html" %}
+{% comment %}Dashboard context comes from research_services.dashboard_context; lists are paginated by the view. Missing material measurements remain unknown.{% endcomment %}
+{% block research_content %}
+<form class="insights-filters" method="get" aria-label="Research filters">
+    {{ filters.non_field_errors }}{% for field in filters %}<div class="insights-field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+    <button class="subbtn" type="submit">Apply filters</button><a href="{% url 'research' %}">Reset</a>
+</form>
+<p class="insights-note">Dates filter experiment starts and tray seeding. Status and objective filters refer to the parent experiment; standalone trays are included when those filters are blank. Sorting applies to the visible page.</p>
+{% if counts %}
+<section class="insights-kpis" aria-label="Research KPIs">
+    <article class="insights-kpi"><h3>Active experiments</h3><p><strong>{{ counts.active }}</strong></p></article>
+    <article class="insights-kpi"><h3>Active testing trays</h3><p><strong>{{ active_trays }}</strong></p></article>
+    <article class="insights-kpi"><h3>Completed experiments</h3><p><strong>{{ counts.completed }}</strong></p></article>
+    <article class="insights-kpi"><h3>Successful experiments</h3><p><strong>{{ counts.successful }}</strong></p></article>
+    <article class="insights-kpi"><h3>Unsuccessful experiments</h3><p><strong>{{ counts.unsuccessful }}</strong></p></article>
+    <article class="insights-kpi"><h3>Inconclusive experiments</h3><p><strong>{{ counts.inconclusive }}</strong></p></article>
+</section>
+{% include "farmer/research/materials.html" %}
+<section class="insights-panel"><h3>Experiments</h3>
+    <div class="insights-scroll"><table class="insights-table" data-sortable>
+        <thead><tr><th scope="col"><button type="button">Name</button></th><th scope="col"><button type="button">Crop / objective</button></th><th scope="col"><button type="button">Start</button></th><th scope="col"><button type="button">Days elapsed</button></th><th scope="col"><button type="button">Status / outcome</button></th></tr></thead>
+        <tbody>{% for experiment in experiment_page %}<tr><th scope="row"><a href="{{ experiment.get_absolute_url }}">{{ experiment.name }}</a></th><td>{{ experiment.crop.name }}<br>{{ experiment.objective|default:"Unspecified objective" }}</td><td data-sort="{{ experiment.start_date|date:'Y-m-d' }}">{{ experiment.start_date|date:"j M Y" }}</td><td>{% if experiment.status == 'planned' %}Planned{% else %}{{ experiment.growing_days }}{% endif %}</td><td>{{ experiment.get_status_display }}{% if experiment.outcome %}<br>{{ experiment.get_outcome_display }}{% endif %}</td></tr>{% empty %}<tr><td colspan="5">No experiments match these filters.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if experiment_page.has_other_pages %}<nav class="insights-pagination" aria-label="Experiment pages">{% if experiment_page.has_previous %}<a href="?{{ page_query }}&amp;epage={{ experiment_page.previous_page_number }}">Previous</a>{% endif %}<span>{{ experiment_page.number }} / {{ experiment_page.paginator.num_pages }}</span>{% if experiment_page.has_next %}<a href="?{{ page_query }}&amp;epage={{ experiment_page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+<section class="insights-panel"><h3>Testing trays</h3>{% include "farmer/research/tray_table.html" %}
+    {% if tray_page.has_other_pages %}<nav class="insights-pagination" aria-label="Testing tray pages">{% if tray_page.has_previous %}<a href="?{{ page_query }}&amp;tpage={{ tray_page.previous_page_number }}">Previous</a>{% endif %}<span>{{ tray_page.number }} / {{ tray_page.paginator.num_pages }}</span>{% if tray_page.has_next %}<a href="?{{ page_query }}&amp;tpage={{ tray_page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+<section class="insights-panel"><h3>Recent observations</h3><ol class="research-recent">
+{% for entry in recent_entries %}<li><a href="{{ entry.tray.get_absolute_url }}">{{ entry.tray.identifier }} · {{ entry.tray.crop.name }}</a><span>{% if entry.date_only %}{{ entry.observed_at|date:"j M Y" }} · Date only{% else %}{{ entry.observed_at|date:"j M Y H:i" }}{% endif %} · Day {{ entry.growing_day }} · {{ entry.get_kind_display }}</span><p>{{ entry.notes|truncatechars:200 }}</p></li>{% empty %}<li>No observations in this scope.</li>{% endfor %}
+</ol></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% comment %}Input: tray_page (paginated TestingTray with crop/medium/parent selected). Produces reusable identified R&D tray rows and per-page sorting hooks.{% endcomment %}
+<div class="insights-scroll"><table class="insights-table" data-sortable>
+    <thead><tr><th scope="col"><button type="button">Testing tray</button></th><th scope="col"><button type="button">Crop</button></th><th scope="col"><button type="button">Role</button></th><th scope="col"><button type="button">Experiment</button></th><th scope="col"><button type="button">Seeded</button></th><th scope="col"><button type="button">Growing days</button></th><th scope="col"><button type="button">Status</button></th></tr></thead>
+    <tbody>{% for tray in tray_page %}<tr>
+        <th scope="row"><a href="{{ tray.get_absolute_url }}">{{ tray.identifier }}</a>{% if tray.label %}<br>{{ tray.label }}{% endif %}</th><td>{{ tray.crop.name }}</td>
+        <td>{% if tray.is_control %}Control{% else %}Test{% endif %}</td><td>{% if tray.experiment_id %}<a href="{{ tray.experiment.get_absolute_url }}">{{ tray.experiment.name }}</a>{% else %}Standalone{% endif %}</td>
+        <td data-sort="{{ tray.seeded_on|date:'Y-m-d' }}">{{ tray.seeded_on|date:"j M Y" }}</td><td>{{ tray.growing_days }}</td><td><span class="research-status research-status--{{ tray.status }}">{{ tray.get_status_display }}</span></td>
+    </tr>{% empty %}<tr><td colspan="7">No testing trays match this scope.</td></tr>{% endfor %}</tbody>
+</table></div>

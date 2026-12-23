@@ -1,0 +1,22 @@
+{% comment %}
+Shared GET filter component for Waste and Production pages.
+Input: filters (AnalyticsFilterForm), dashboard_kind, resolved start/end on success.
+Output: labeled form controls, errors and period summary. analytics.js enhances
+custom-date/loading behavior; analytics_views validates all submitted values.
+{% endcomment %}
+<form class="insights-filters" method="get" aria-label="Analytics filters">
+    {{ filters.non_field_errors }}
+    {% for field in filters %}
+        {% if field.name != 'reason' or dashboard_kind == 'waste' %}
+        <div class="insights-field"{% if field.name == 'start' or field.name == 'end' %} data-custom-date{% endif %}>
+            {{ field.label_tag }}{{ field }}{{ field.errors }}
+        </div>
+        {% endif %}
+    {% endfor %}
+    <button type="submit" class="subbtn">Apply filters</button>
+    <a href="{% if dashboard_kind == 'waste' %}{% url 'waste' %}{% else %}{% url 'analytics' %}{% endif %}">Reset</a>
+</form>
+{% if start %}
+<p class="insights-period">{{ start|date:"j M Y" }} – {{ end|date:"j M Y" }} · Asia/Beirut · Saturday–Friday weeks.
+    Current week, month and year run through today.</p>
+{% endif %}

@@ -1,0 +1,4 @@
+{% extends "farmer/research/base.html" %}
+{% comment %}GET confirmation has no side effects. The current authenticated URL accepts a CSRF-protected POST to remove the selected record.{% endcomment %}
+{% block research_title %}{{ page_title }}{% endblock %}
+{% block research_content %}<section class="insights-panel"><p>{{ description }}</p><form class="research-form" method="post">{% csrf_token %}<div class="research-actions"><button class="subbtn" type="submit">Confirm removal</button><a href="{{ back_url }}">Cancel</a></div></form></section>{% endblock %}

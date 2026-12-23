@@ -1,0 +1,26 @@
+{% extends "farmer/research/base.html" %}
+{% comment %}Input: research_form/title/back URL from form_response. Journal quick fields and optional measurements are grouped by the view.{% endcomment %}
+{% block research_title %}{{ page_title }}{% endblock %}
+{% block research_content %}
+<section class="insights-panel">
+    <p>Dates and times use Asia/Beirut. Blank measurements mean unknown. Only required fields must be filled.</p>
+    <form class="research-form" method="post" enctype="multipart/form-data">
+        {% csrf_token %}{{ research_form.non_field_errors }}
+        {% for hidden in research_form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+        {% if journal_form %}
+            <p>Add a note and save, or expand the optional measurements when needed.</p>
+            {% for field in quick_fields %}{% include "farmer/research/field.html" %}{% endfor %}
+            <details class="research-optional"{% if research_form.errors %} open{% endif %}><summary>Structured measurements (optional)</summary>
+                <div class="research-form-grid">{% for field in measurement_fields %}{% include "farmer/research/field.html" %}{% endfor %}</div>
+            </details>
+            <details class="research-optional"{% if research_form.non_field_errors %} open{% endif %}><summary>Photos (optional)</summary>
+                <p>JPEG, PNG or WebP. Up to 8 MB and 20 megapixels per image; at most 10 photos per observation. Photos are resized and stored privately. If validation fails, select the photos again.</p>
+                {% for field in photo_fields %}{% include "farmer/research/field.html" %}{% endfor %}
+            </details>
+        {% else %}
+            <div class="research-form-grid">{% for field in research_form.visible_fields %}{% include "farmer/research/field.html" %}{% endfor %}</div>
+        {% endif %}
+        <div class="research-actions"><button class="subbtn" type="submit">Save</button><a href="{{ back_url }}">Cancel</a></div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "farmer/research/base.html" %}
+{% comment %}Input: paginated experiment trays, comparison_rows/environmental/charts from comparison_context. No averages or conclusions are inferred from missing observations.{% endcomment %}
+{% block research_title %}Compare · {{ experiment.name }}{% endblock %}
+{% block research_content %}
+<p><a href="{{ experiment.get_absolute_url }}">Back to experiment</a></p>
+<section class="insights-panel"><h3>Methods and outcomes · {{ experiment.crop.name }}</h3><p>Unknown means unmeasured. Up to 10 trays are shown per comparison page. Open an individual tray for its full chronological journal.</p>
+<div class="insights-scroll"><table class="insights-table research-comparison">
+    <thead><tr><th scope="col">Recorded parameter</th>{% for tray in trays %}<th scope="col"><a href="{{ tray.get_absolute_url }}">{{ tray.identifier }}</a><br>{{ tray.label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in comparison_rows %}<tr><th scope="row">{{ row.label }}</th>{% for value in row.values %}<td>{{ value|default_if_none:"Unknown" }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% if not trays %}<p>No testing trays have been added to this experiment.</p>{% endif %}
+{% if tray_page.has_other_pages %}<nav class="insights-pagination" aria-label="Comparison pages">{% if tray_page.has_previous %}<a href="?page={{ tray_page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ tray_page.number }} of {{ tray_page.paginator.num_pages }}</span>{% if tray_page.has_next %}<a href="?page={{ tray_page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+<section class="insights-panel"><h3>Recorded environmental context</h3><div class="research-context-grid">
+{% for item in environmental %}<article><h4>{{ item.tray.identifier }}</h4>{% for reading in item.history %}<p><strong>Day {{ reading.day }} · {{ reading.date|date:"j M H:i" }}</strong></p><dl class="research-facts">{% for measure in reading.measurements %}<dt>{{ measure.label }}</dt><dd>{{ measure.value }} {{ measure.unit }}</dd>{% endfor %}</dl>{% empty %}<p>Unknown — no structured observations recorded.</p>{% endfor %}</article>{% endfor %}
+</div></section>
+<h3>Growing-cycle measurements</h3><p>Charts require at least two measured growing days for a tray/metric. Each day shows its last recorded value for that metric; all intraday readings remain in the journal. Gaps mean unknown, not zero. No automatic conclusion is generated.</p>
+{% if charts %}{% include "farmer/analytics_charts.html" with chart_group="research-comparison-data" %}{% else %}<p class="insights-empty">More measurements are needed to show changes throughout the cycle.</p>{% endif %}
+{% endblock %}

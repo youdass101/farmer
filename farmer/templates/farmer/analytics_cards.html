@@ -1,0 +1,18 @@
+{% comment %}
+Input: cards[{label, value, unit, change}] from analytics.metric_cards(), plus
+dashboard_kind and optional top_crop/top_reason for Waste. Output: KPI cards only;
+None stays unknown and calculations/measurement conversions remain in Python.
+{% endcomment %}
+<section class="insights-kpis" aria-label="Key performance indicators">
+    {% for card in cards %}
+    <article class="insights-kpi">
+        <h3>{{ card.label }}</h3>
+        <p><strong>{% if card.value == None %}—{% else %}{{ card.value|floatformat:"-2" }}{% endif %}</strong> <span>{{ card.unit }}</span></p>
+        <small>{% if card.change != None %}{{ card.change|floatformat:"+1" }}% relative change{% else %}No comparable baseline{% endif %}</small>
+    </article>
+    {% endfor %}
+    {% if dashboard_kind == 'waste' %}
+    <article class="insights-kpi"><h3>Crop with highest waste quantity</h3><p class="insights-kpi__name">{{ top_crop }}</p></article>
+    <article class="insights-kpi"><h3>Most frequent waste reason</h3><p class="insights-kpi__name">{{ top_reason }}</p><small>Ranked by wasted tray count</small></article>
+    {% endif %}
+</section>

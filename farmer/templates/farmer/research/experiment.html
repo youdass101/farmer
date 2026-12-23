@@ -1,0 +1,18 @@
+{% extends "farmer/research/base.html" %}
+{% comment %}Input: Experiment and paginated trays. Conclusions are entered by people and are never inferred from sparse measurements.{% endcomment %}
+{% block research_title %}{{ experiment.name }}{% endblock %}
+{% block research_content %}
+<section class="insights-panel"><div class="research-actions">
+    <span class="research-status">{{ experiment.get_status_display }}</span>
+    <a href="{% url 'research-compare' experiment.pk %}">Compare testing trays</a>
+    {% if experiment.status != 'completed' %}<a href="{% url 'research-tray-new' %}?experiment={{ experiment.pk }}">Add testing trays</a><a href="{% url 'research-experiment-edit' experiment.pk %}">Edit experiment</a><a href="{% url 'research-experiment-complete' experiment.pk %}">Complete experiment</a>{% endif %}
+</div>
+<dl class="research-facts"><dt>Crop</dt><dd>{{ experiment.crop.name }}</dd><dt>Objective</dt><dd>{{ experiment.objective|default:"Unknown" }}</dd><dt>Problem investigated</dt><dd>{{ experiment.problem|default:"Not recorded" }}</dd><dt>Expected outcome</dt><dd>{{ experiment.expected_outcome|default:"Not recorded" }}</dd><dt>Start date</dt><dd>{{ experiment.start_date|date:"j M Y" }}</dd><dt>Notes</dt><dd>{{ experiment.notes|default:"Not recorded" }}</dd></dl>
+{% if experiment.status == 'completed' %}
+<h3>Recorded results</h3><dl class="research-facts"><dt>Completed</dt><dd>{{ experiment.completed_on|date:"j M Y" }}</dd><dt>Outcome</dt><dd>{{ experiment.get_outcome_display }}</dd><dt>Conclusion</dt><dd>{{ experiment.conclusion|default:"Not recorded" }}</dd><dt>Recommended method</dt><dd>{{ experiment.recommended_method|default:"Not recorded" }}</dd><dt>Another experiment required?</dt><dd>{{ experiment.another_experiment|yesno:"Yes,No,Unknown" }}</dd></dl>
+<p><a href="{% url 'research-experiment-results' experiment.pk %}">Review / update conclusions</a></p>
+{% endif %}</section>
+<section class="insights-panel"><h3>Testing trays and methods</h3>{% include "farmer/research/tray_table.html" %}
+{% if tray_page.has_other_pages %}<nav class="insights-pagination" aria-label="Experiment tray pages">{% if tray_page.has_previous %}<a href="?page={{ tray_page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ tray_page.number }} of {{ tray_page.paginator.num_pages }}</span>{% if tray_page.has_next %}<a href="?page={{ tray_page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

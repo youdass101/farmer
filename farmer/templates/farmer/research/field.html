@@ -1,0 +1,5 @@
+{% comment %}Input: one bound field. Produces its label, widget, validation errors and help text; calculations/validation remain in Python.{% endcomment %}
+<div class="research-field{% if field.errors %} research-field--invalid{% endif %}">
+    {{ field.label_tag }}{{ field }}{{ field.errors }}
+    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+</div>

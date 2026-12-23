@@ -237,12 +237,20 @@ def history(request):
 
 @login_required
 def report(request):
+    """Show stored production reports, including a linked historical bulk harvest."""
     medium = 0
     totalyield = 0
-    allbulk = BulkHarvest.objects.all()[:10]
+    allbulk = BulkHarvest.objects.order_by("-Harvestdate", "-pk")[:10]
     report_filter = None
     form = Reportfilter()
     status = 200
+
+    if request.method == "GET" and request.GET.get("bulk"):
+        try:
+            bulk_id = int(request.GET["bulk"])
+        except ValueError:
+            return JsonResponse({"error": "Invalid bulk harvest ID."}, status=400)
+        allbulk = BulkHarvest.objects.filter(pk=bulk_id)
 
     if request.method == "POST":
         if request.POST.get("type") == "delete":
@@ -274,7 +282,7 @@ def report(request):
             allbulk = BulkHarvest.objects.none()
             status = 400
 
-    data = [row.serialize() for row in allbulk]
+    data = [row.serialize() for row in allbulk.prefetch_related("wasted_trays")]
     return render(request, "farmer/report.html", {
         "data": data,
         "fform": form,
@@ -283,4 +291,3 @@ def report(request):
         "totalyield": totalyield,
         "rff": form,
     }, status=status)
-

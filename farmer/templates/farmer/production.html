@@ -1,0 +1,59 @@
+{% extends "farmer/layout.html" %}
+{% load static %}
+{% comment %}
+Page reached through urls.analytics -> analytics_views.analytics -> production_dashboard().
+Input: cards, crops/performance_values, charts/history_charts, snapshot, comparisons
+and quality warnings. Output: three read-only tabs. analytics.js connects tab hashes
+and chart_group targets. Column order must match finish_production.performance_values.
+{% endcomment %}
+{% block title %}Production analytics · Farmer{% endblock %}
+{% block body %}
+<main class="insights">
+    <header class="insights-heading"><span class="dashboard__eyebrow">Vitacrops production</span><h2>Production analytics</h2><p>Track output, crop performance and raw material consumption.</p></header>
+    {% include "farmer/analytics_filters.html" %}
+    {% if start %}
+    {% if unknown_waste_batches %}<p class="insights-note">{{ unknown_waste_batches }} historical batch(es) have no recorded waste count. Rates describe recorded completed trays; zero recorded waste is not confirmation of zero loss.</p>{% endif %}
+    {% if unreconciled_batches %}<p class="insights-note">{{ unreconciled_batches }} batch(es) have a harvested-tray count that differs from their linked tray records. Stored output totals and actual harvest records are shown without inferring missing trays or materials. Per-tray and input-efficiency ratios may be incomplete.</p>{% endif %}
+    <nav class="insights-tabs" aria-label="Production analytics sections">
+        <a href="#overview">Overview</a><a href="#crop-performance">Crop performance</a><a href="#historical-trends">Historical trends</a>
+    </nav>
+    <section id="overview" class="insights-tab" aria-labelledby="overview-title">
+        <h3 id="overview-title">Overview</h3>
+        {% include "farmer/analytics_cards.html" %}
+        <section class="insights-panel insights-live" aria-labelledby="live-heading"><h3 id="live-heading">Current production · Live snapshot</h3>
+            <p>As of {{ snapshot.date|date:"j M Y" }} in Asia/Beirut. Crop and medium filters apply; historical date filters do not apply. Upcoming windows include today and overlap.</p>
+            <div class="insights-live__metrics">
+                <div><strong>{{ snapshot.active }}</strong><span>Active growing trays</span></div>
+                <div><strong>{{ snapshot.next_7 }}</strong><span>Upcoming within 7 days</span></div>
+                <div><strong>{{ snapshot.next_14 }}</strong><span>Upcoming within 14 days</span></div>
+                <div><strong>{{ snapshot.due }}</strong><span>Due today</span></div>
+                <div><strong>{{ snapshot.overdue }}</strong><span>Overdue trays</span></div>
+            </div>
+        </section>
+        <p class="insights-note">Activity is measured on each event’s date: seeded trays and consumed materials on seeding dates; harvested trays, packs and yield on harvest dates; waste on waste dates. These are event totals, not a seeded-cohort conversion funnel. Waste rate uses harvested + wasted trays. Yield counts stored bulk totals once plus standalone harvest output; unallocated loose crop is included. Historical packs and yield are never recalculated from current crop settings.</p>
+        {% if summary.invalid_durations %}<p class="insights-note">{{ summary.invalid_durations }} harvest record(s) precede their seeding date and are excluded from average growing duration.</p>{% endif %}
+        {% include "farmer/analytics_charts.html" with chart_group="overview-chart-data" %}
+        {% include "farmer/analytics_comparison.html" %}
+        {% include "farmer/research/materials.html" with materials=research_materials %}
+    </section>
+    <section id="crop-performance" class="insights-tab insights-panel" aria-labelledby="crop-title">
+        <h3 id="crop-title">Crop performance</h3>
+        <p>Select a crop name or use the Crop filter for its dedicated historical charts. Seed and medium averages use trays seeded in this period. Yield/input ratios use the original inputs of trays harvested in this period. Effective ratios include wasted trays in the denominator. “—” means no valid denominator.</p>
+        <div class="insights-scroll"><table class="insights-table" data-sortable>
+            <thead><tr><th scope="col"><button type="button">Crop</button></th><th scope="col"><button type="button">Seeded trays</button></th><th scope="col"><button type="button">Harvested trays</button></th><th scope="col"><button type="button">Wasted trays</button></th><th scope="col"><button type="button">Waste %</button></th><th scope="col"><button type="button">Packs</button></th><th scope="col"><button type="button">Yield (g)</button></th><th scope="col"><button type="button">Average growing days</button></th><th scope="col"><button type="button">Packs / harvested tray</button></th><th scope="col"><button type="button">Effective packs / completed tray</button></th><th scope="col"><button type="button">Yield / harvested tray (g)</button></th><th scope="col"><button type="button">Effective yield / completed tray (g)</button></th><th scope="col"><button type="button">Seeds / seeded tray (g)</button></th><th scope="col"><button type="button">Medium / seeded tray (mL)</button></th><th scope="col"><button type="button">Yield / seed (g/g)</button></th><th scope="col"><button type="button">Yield / medium (g/L)</button></th></tr></thead>
+            <tbody>{% for row in crops %}<tr><th scope="row">{% if row.crop_id %}<a href="?{{ crop_query }}&amp;crop={{ row.crop_id }}#crop-performance">{{ row.crop }}</a>{% else %}{{ row.crop }}{% endif %}</th><td>{{ row.seeded }}</td><td>{{ row.harvested }}</td><td>{{ row.wasted }}</td><td data-sort="{{ row.rate|default_if_none:'' }}">{% if row.rate == None %}—{% else %}{{ row.rate|floatformat:2 }}{% endif %}</td><td>{{ row.packs }}</td><td>{{ row.yield }}</td><td data-sort="{{ row.duration|default_if_none:'' }}">{% if row.duration == None %}—{% else %}{{ row.duration|floatformat:1 }}{% endif %}</td>
+                {% for value in row.performance_values %}<td data-sort="{{ value|default_if_none:'' }}">{% if value == None %}—{% else %}{{ value|floatformat:"-2" }}{% endif %}</td>{% endfor %}</tr>
+            {% empty %}<tr><td colspan="16">No production events match these filters.</td></tr>{% endfor %}</tbody>
+        </table></div>
+    {% if selected_crop %}<section class="insights-panel"><h3>{{ selected_crop.name }} · Historical performance</h3>
+        {% include "farmer/analytics_charts.html" with charts=history_charts chart_group="crop-chart-data" %}
+    </section>{% endif %}
+    </section>
+    <section id="historical-trends" class="insights-tab" aria-labelledby="history-title">
+        <h3 id="history-title">Historical trends</h3><p>Use Group charts by to explore days, Saturday-start weeks, months or years. Previous events are shifted by the period length to compare equivalent elapsed days. A weekly label is the Saturday bucket start, which can precede the selected start date. Null rates and averages are gaps, not zero.</p>
+        {% include "farmer/analytics_charts.html" with charts=history_charts chart_group="history-chart-data" %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'Capstone/analytics.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,23 @@
+{% comment %}
+Included inside index.html's bulk-harvest form. Input: bulkharvest (bound/unbound
+Nbulkharvest); its reason choices populate the row template. waste_reasons.js
+clones rows and writes the hidden waste_breakdown field rendered by the parent.
+Output is optional split-reason entry; ordinary single-reason fields still work
+without using this editor. Nbulkharvest.clean() checks the total before DB writes.
+{% endcomment %}
+<details class="waste-reasons" data-waste-editor>
+    <summary>Split wasted trays across different reasons</summary>
+    <p>Use this only when different trays have different reasons. Counts must equal Wasted trays. Leaving this section empty uses the single reason above.</p>
+    <div data-waste-rows></div>
+    <button type="button" data-add-waste-reason>Add reason</button>
+    <p data-waste-reconciliation role="status" aria-live="polite"></p>
+    <template data-waste-row-template>
+        <fieldset class="waste-reason-row">
+            <legend>Waste reason</legend>
+            <label>Reason<select data-reason>{% for value, label in bulkharvest.fields.waste_reason.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+            <label>Trays<input data-quantity type="number" min="1" step="1" inputmode="numeric"></label>
+            <label>Notes (optional)<textarea data-notes rows="2" maxlength="2000"></textarea></label>
+            <button type="button" data-remove-reason>Remove</button>
+        </fieldset>
+    </template>
+</details>
